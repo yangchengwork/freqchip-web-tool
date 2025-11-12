@@ -23,7 +23,7 @@ Internet → 阿里云ECS (Nginx + SSL + FRP Server) → 本地环境 (FRP Clien
 
 1. 阿里云ECS服务器(1核2GB即可)
 2. 已备案的域名
-3. 本地开发环境: Windows 11或Linux
+3. 本地开发环境: Windows 11或Linux(推荐Arch Linux)
 4. USB接口连接FreqChip芯片
 
 ### 部署步骤
@@ -54,6 +54,12 @@ Internet → 阿里云ECS (Nginx + SSL + FRP Server) → 本地环境 (FRP Clien
    - 安全配置
    - 监控和维护
 
+5. **[Arch Linux开发环境](./docs/05-archlinux-dev-setup.md)**
+   - Arch Linux开发环境配置
+   - 串口权限设置
+   - FRP客户端安装
+   - 开发工作流程
+
 ## 文档导航
 
 ### 基础配置
@@ -63,6 +69,12 @@ Internet → 阿里云ECS (Nginx + SSL + FRP Server) → 本地环境 (FRP Clien
 | [01-ssl-certificate.md](./docs/01-ssl-certificate.md) | Let's Encrypt SSL证书申请和续期 |
 | [02-nginx-config.md](./docs/02-nginx-config.md) | Nginx HTTPS反向代理配置 |
 | [03-frp-setup.md](./docs/03-frp-setup.md) | FRP内网穿透配置(服务端和客户端) |
+
+### 开发环境
+
+| 文档 | 说明 |
+|------|------|
+| [05-archlinux-dev-setup.md](./docs/05-archlinux-dev-setup.md) | Arch Linux开发环境配置指南 |
 
 ### 架构和运维
 

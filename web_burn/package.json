@@ -1,0 +1,17 @@
+{
+  "name": "freqchip-web-burn",
+  "version": "1.0.0",
+  "description": "FreqChip Web Serial Burn Tool",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": [
+    "freqchip",
+    "serial",
+    "burn"
+  ],
+  "author": "",
+  "license": "ISC"
+}
