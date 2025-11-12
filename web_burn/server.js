@@ -5,20 +5,46 @@ const path = require('path');
 const PORT = 3000;
 const HOST = '0.0.0.0';
 
+// Helper function to serve static files
+function serveStaticFile(filePath, contentType, res) {
+  fs.readFile(filePath, (err, data) => {
+    if (err) {
+      res.writeHead(404, { 'Content-Type': 'text/plain' });
+      res.end('Not Found');
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': contentType });
+    res.end(data);
+  });
+}
+
 const server = http.createServer((req, res) => {
   console.log(`Request: ${req.method} ${req.url}`);
 
+  // Main page - tool selection
   if (req.url === '/' || req.url === '/index.html') {
-    fs.readFile(path.join(__dirname, 'public', 'index.html'), (err, data) => {
-      if (err) {
-        res.writeHead(500, { 'Content-Type': 'text/plain' });
-        res.end('Internal Server Error');
-        return;
-      }
-      res.writeHead(200, { 'Content-Type': 'text/html' });
-      res.end(data);
-    });
-  } else if (req.url === '/api/status') {
+    serveStaticFile(path.join(__dirname, 'public', 'index.html'), 'text/html', res);
+  }
+  // Development burn tool page
+  else if (req.url === '/develop/' || req.url === '/develop') {
+    serveStaticFile(path.join(__dirname, 'public', 'develop', 'index.html'), 'text/html', res);
+  }
+  // Programmer burn tool page
+  else if (req.url === '/programmer/' || req.url === '/programmer') {
+    serveStaticFile(path.join(__dirname, 'public', 'programmer', 'index.html'), 'text/html', res);
+  }
+  // Static CSS files
+  else if (req.url.startsWith('/css/')) {
+    const filePath = path.join(__dirname, 'public', req.url);
+    serveStaticFile(filePath, 'text/css', res);
+  }
+  // Static JavaScript files
+  else if (req.url.startsWith('/js/')) {
+    const filePath = path.join(__dirname, 'public', req.url);
+    serveStaticFile(filePath, 'application/javascript', res);
+  }
+  // API routes
+  else if (req.url === '/api/status') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({
       status: 'ok',

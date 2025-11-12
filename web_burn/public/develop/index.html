@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>研发烧录工具 - FreqChip</title>
+    <link rel="stylesheet" href="/css/main.css">
+    <style>
+        .two-column {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .two-column {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .section-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 15px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #667eea;
+        }
+
+        .file-upload-area {
+            border: 2px dashed #ddd;
+            border-radius: 8px;
+            padding: 30px;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.3s;
+        }
+
+        .file-upload-area:hover {
+            border-color: #667eea;
+        }
+
+        .file-upload-area.dragover {
+            border-color: #667eea;
+            background: #f8f9ff;
+        }
+
+        .log-console {
+            background: #1e1e1e;
+            color: #00ff00;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            padding: 15px;
+            border-radius: 4px;
+            max-height: 300px;
+            overflow-y: auto;
+            margin-top: 10px;
+        }
+
+        .button-group {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .progress-container {
+            margin: 20px 0;
+        }
+
+        .progress-info {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 面包屑导航 -->
+        <div class="nav-breadcrumb">
+            <a href="/">🏠 返回主页</a> / 🔬 研发烧录工具
+        </div>
+
+        <h1>🔬 研发烧录工具</h1>
+        <p class="subtitle">FreqChip芯片开发和调试烧录工具</p>
+
+        <div class="two-column">
+            <!-- 左侧：配置区域 -->
+            <div>
+                <div class="card">
+                    <h3 class="section-title">📁 固件文件</h3>
+                    <div class="file-upload-area" id="fileUploadArea" onclick="document.getElementById('fileInput').click()">
+                        <div id="fileInfo">
+                            <div style="font-size: 48px; margin-bottom: 10px;">📤</div>
+                            <p style="color: #666;">点击选择固件文件或拖拽文件到此处</p>
+                            <p style="color: #999; font-size: 12px;">支持 .bin, .hex, .elf 格式</p>
+                        </div>
+                    </div>
+                    <input type="file" id="fileInput" style="display: none;" accept=".bin,.hex,.elf">
+
+                    <div class="form-group" style="margin-top: 20px;">
+                        <label>文件信息：</label>
+                        <div id="fileDetails" style="background: #f8f9fa; padding: 10px; border-radius: 4px; font-size: 12px;">
+                            未选择文件
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card" style="margin-top: 20px;">
+                    <h3 class="section-title">⚙️ 烧录参数</h3>
+
+                    <div class="form-group">
+                        <label for="chipType">芯片型号：</label>
+                        <select class="form-control" id="chipType">
+                            <option value="FR801xH">FR801xH</option>
+                            <option value="FR801xHA">FR801xHA</option>
+                            <option value="FR801xHB">FR801xHB</option>
+                            <option value="FR508x">FR508x</option>
+                            <option value="FR504x">FR504x</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="serialPort">串口：</label>
+                        <select class="form-control" id="serialPort">
+                            <option value="">自动检测</option>
+                            <option value="COM1">COM1</option>
+                            <option value="COM2">COM2</option>
+                            <option value="COM3">COM3</option>
+                            <option value="/dev/ttyUSB0">/dev/ttyUSB0</option>
+                            <option value="/dev/ttyACM0">/dev/ttyACM0</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="baudRate">波特率：</label>
+                        <select class="form-control" id="baudRate">
+                            <option value="115200">115200</option>
+                            <option value="921600">921600</option>
+                            <option value="1500000">1500000</option>
+                            <option value="3000000">3000000</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="eraseBefore">烧录前擦除：</label>
+                        <select class="form-control" id="eraseBefore">
+                            <option value="full">全片擦除</option>
+                            <option value="sector">扇区擦除</option>
+                            <option value="none">不擦除</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧：操作和日志区域 -->
+            <div>
+                <div class="card">
+                    <h3 class="section-title">🚀 烧录操作</h3>
+
+                    <div class="button-group">
+                        <button class="btn btn-primary" onclick="connectDevice()">连接设备</button>
+                        <button class="btn btn-success" onclick="startBurn()" id="burnBtn" disabled>开始烧录</button>
+                        <button class="btn btn-danger" onclick="stopBurn()" id="stopBtn" disabled>停止</button>
+                        <button class="btn btn-secondary" onclick="resetDevice()">复位设备</button>
+                    </div>
+
+                    <div class="progress-container" style="display: none;" id="progressContainer">
+                        <div class="progress-info">
+                            <span>烧录进度：</span>
+                            <span id="progressPercent">0%</span>
+                        </div>
+                        <div class="progress">
+                            <div class="progress-bar" id="progressBar" style="width: 0%"></div>
+                        </div>
+                        <div class="progress-info">
+                            <span>当前操作：</span>
+                            <span id="currentOperation">等待开始</span>
+                        </div>
+                    </div>
+
+                    <div class="card" style="margin-top: 20px;">
+                        <h3 class="section-title">📊 设备信息</h3>
+                        <div class="status-item">
+                            <span class="status-label">连接状态：</span>
+                            <span class="status-value" id="deviceStatus">未连接</span>
+                        </div>
+                        <div class="status-item">
+                            <span class="status-label">设备ID：</span>
+                            <span class="status-value" id="deviceId">--</span>
+                        </div>
+                        <div class="status-item">
+                            <span class="status-label">Flash大小：</span>
+                            <span class="status-value" id="flashSize">--</span>
+                        </div>
+                        <div class="status-item">
+                            <span class="status-label">Boot版本：</span>
+                            <span class="status-value" id="bootVersion">--</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card" style="margin-top: 20px;">
+                    <h3 class="section-title">📝 操作日志</h3>
+                    <button class="btn btn-secondary" onclick="clearLog()" style="margin-bottom: 10px;">清空日志</button>
+                    <div class="log-console" id="logConsole">
+                        研发烧录工具已就绪，等待操作...<br>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let selectedFile = null;
+        let isBurning = false;
+
+        // 文件拖拽处理
+        const fileUploadArea = document.getElementById('fileUploadArea');
+        const fileInput = document.getElementById('fileInput');
+
+        fileUploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            fileUploadArea.classList.add('dragover');
+        });
+
+        fileUploadArea.addEventListener('dragleave', () => {
+            fileUploadArea.classList.remove('dragover');
+        });
+
+        fileUploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            fileUploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFileSelect(files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFileSelect(e.target.files[0]);
+            }
+        });
+
+        function handleFileSelect(file) {
+            selectedFile = file;
+            const fileInfo = document.getElementById('fileInfo');
+            const fileDetails = document.getElementById('fileDetails');
+
+            fileInfo.innerHTML = `
+                <div style="font-size: 48px; margin-bottom: 10px;">✅</div>
+                <p style="color: #28a745; font-weight: 600;">${file.name}</p>
+                <p style="color: #666; font-size: 12px;">${formatFileSize(file.size)}</p>
+            `;
+
+            fileDetails.innerHTML = `
+                <strong>文件名：</strong>${file.name}<br>
+                <strong>文件大小：</strong>${formatFileSize(file.size)}<br>
+                <strong>文件类型：</strong>${file.type || '未知'}<br>
+                <strong>最后修改：</strong>${new Date(file.lastModified).toLocaleString('zh-CN')}
+            `;
+
+            updateBurnButton();
+            addLog(`已选择固件文件: ${file.name} (${formatFileSize(file.size)})`);
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        function updateBurnButton() {
+            const burnBtn = document.getElementById('burnBtn');
+            burnBtn.disabled = !selectedFile || isBurning;
+        }
+
+        function connectDevice() {
+            addLog('正在连接设备...');
+            document.getElementById('deviceStatus').textContent = '连接中...';
+
+            // 模拟连接过程
+            setTimeout(() => {
+                document.getElementById('deviceStatus').textContent = '已连接';
+                document.getElementById('deviceId').textContent = 'FR801XHA-20231201';
+                document.getElementById('flashSize').textContent = '2MB';
+                document.getElementById('bootVersion').textContent = 'v2.1.0';
+                addLog('设备连接成功');
+                addLog(`设备ID: FR801XHA-20231201`);
+                addLog(`Flash大小: 2MB`);
+                addLog(`Boot版本: v2.1.0`);
+            }, 1500);
+        }
+
+        function startBurn() {
+            if (!selectedFile || isBurning) return;
+
+            isBurning = true;
+            updateBurnButton();
+
+            document.getElementById('progressContainer').style.display = 'block';
+            document.getElementById('currentOperation').textContent = '开始烧录';
+            addLog('=== 开始烧录 ===');
+            addLog(`固件文件: ${selectedFile.name}`);
+            addLog(`芯片型号: ${document.getElementById('chipType').value}`);
+            addLog(`串口: ${document.getElementById('serialPort').value || '自动检测'}`);
+
+            // 模拟烧录过程
+            simulateBurn();
+        }
+
+        function simulateBurn() {
+            let progress = 0;
+            const operations = [
+                { name: '擦除Flash', duration: 2000, endProgress: 20 },
+                { name: '写入Bootloader', duration: 1500, endProgress: 40 },
+                { name: '写入应用程序', duration: 3000, endProgress: 80 },
+                { name: '验证数据', duration: 1500, endProgress: 95 },
+                { name: '完成烧录', duration: 500, endProgress: 100 }
+            ];
+
+            let currentOpIndex = 0;
+
+            function nextOperation() {
+                if (currentOpIndex >= operations.length) {
+                    completeBurn();
+                    return;
+                }
+
+                const op = operations[currentOpIndex];
+                document.getElementById('currentOperation').textContent = op.name;
+                addLog(`${op.name}...`);
+
+                const startProgress = progress;
+                const endProgress = op.endProgress;
+                const startTime = Date.now();
+
+                function updateProgress() {
+                    const elapsed = Date.now() - startTime;
+                    const opProgress = Math.min(elapsed / op.duration, 1);
+                    progress = startProgress + (endProgress - startProgress) * opProgress;
+
+                    document.getElementById('progressBar').style.width = progress + '%';
+                    document.getElementById('progressPercent').textContent = Math.round(progress) + '%';
+
+                    if (opProgress < 1) {
+                        requestAnimationFrame(updateProgress);
+                    } else {
+                        addLog(`${op.name}完成`);
+                        currentOpIndex++;
+                        setTimeout(nextOperation, 100);
+                    }
+                }
+
+                updateProgress();
+            }
+
+            nextOperation();
+        }
+
+        function completeBurn() {
+            isBurning = false;
+            updateBurnButton();
+            addLog('=== 烧录完成 ===');
+            addLog('烧录成功！设备已复位。');
+            document.getElementById('currentOperation').textContent = '烧录完成';
+
+            setTimeout(() => {
+                document.getElementById('progressContainer').style.display = 'none';
+            }, 2000);
+        }
+
+        function stopBurn() {
+            if (!isBurning) return;
+
+            isBurning = false;
+            updateBurnButton();
+            addLog('用户取消烧录');
+            document.getElementById('currentOperation').textContent = '已停止';
+
+            setTimeout(() => {
+                document.getElementById('progressContainer').style.display = 'none';
+            }, 1000);
+        }
+
+        function resetDevice() {
+            addLog('正在复位设备...');
+            setTimeout(() => {
+                addLog('设备复位完成');
+            }, 1000);
+        }
+
+        function clearLog() {
+            document.getElementById('logConsole').innerHTML = '日志已清空...<br>';
+        }
+
+        function addLog(message) {
+            const logConsole = document.getElementById('logConsole');
+            const timestamp = new Date().toLocaleTimeString('zh-CN');
+            logConsole.innerHTML += `[${timestamp}] ${message}<br>`;
+            logConsole.scrollTop = logConsole.scrollHeight;
+        }
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            addLog('研发烧录工具初始化完成');
+            updateBurnButton();
+        });
+    </script>
+</body>
+</html>

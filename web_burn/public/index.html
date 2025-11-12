@@ -3,125 +3,63 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FreqChip Web Burn Tool</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            padding: 20px;
-        }
-        .container {
-            background: white;
-            border-radius: 12px;
-            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
-            padding: 40px;
-            max-width: 600px;
-            width: 100%;
-        }
-        h1 {
-            color: #333;
-            margin-bottom: 10px;
-            font-size: 28px;
-        }
-        .subtitle {
-            color: #666;
-            margin-bottom: 30px;
-            font-size: 14px;
-        }
-        .status-card {
-            background: #f8f9fa;
-            border-left: 4px solid #667eea;
-            padding: 20px;
-            border-radius: 8px;
-            margin-bottom: 20px;
-        }
-        .status-item {
-            display: flex;
-            justify-content: space-between;
-            margin-bottom: 10px;
-            font-size: 14px;
-        }
-        .status-item:last-child {
-            margin-bottom: 0;
-        }
-        .status-label {
-            color: #666;
-            font-weight: 500;
-        }
-        .status-value {
-            color: #333;
-            font-weight: 600;
-        }
-        .status-ok {
-            color: #28a745;
-        }
-        .btn {
-            background: #667eea;
-            color: white;
-            border: none;
-            padding: 12px 24px;
-            border-radius: 6px;
-            font-size: 14px;
-            font-weight: 500;
-            cursor: pointer;
-            transition: background 0.3s;
-            width: 100%;
-            margin-top: 10px;
-        }
-        .btn:hover {
-            background: #5568d3;
-        }
-        .info {
-            background: #e7f3ff;
-            border-left: 4px solid #2196F3;
-            padding: 15px;
-            border-radius: 8px;
-            margin-top: 20px;
-            font-size: 13px;
-            color: #555;
-        }
-        .info strong {
-            display: block;
-            margin-bottom: 5px;
-            color: #2196F3;
-        }
-    </style>
+    <title>FreqChip Web烧录工具</title>
+    <link rel="stylesheet" href="/css/main.css">
 </head>
 <body>
     <div class="container">
-        <h1>FreqChip Web Burn Tool</h1>
-        <p class="subtitle">Web Serial Programming Interface</p>
-        
-        <div class="status-card">
+        <h1>FreqChip Web烧录工具</h1>
+        <p class="subtitle">选择适合您的烧录工具</p>
+
+        <!-- 工具选择区域 -->
+        <div class="tool-card" onclick="goToTool('/develop/')">
+            <h3>🔬 研发烧录工具</h3>
+            <div class="tool-description">
+                适合开发人员和调试工程师使用，支持单芯片烧录、调试参数配置、实时日志输出等功能。
+            </div>
+            <ul class="tool-description" style="margin-top: 10px; margin-left: 20px;">
+                <li>支持多种FreqChip芯片型号</li>
+                <li>灵活的参数配置</li>
+                <li>实时烧录进度显示</li>
+                <li>详细的调试日志</li>
+            </ul>
+        </div>
+
+        <div class="tool-card" onclick="goToTool('/programmer/')" style="margin-top: 20px;">
+            <h3>🏭 烧录器烧录工具</h3>
+            <div class="tool-description">
+                适合生产线和批量烧录使用，支持多芯片同时烧录、自动化流程、生产数据统计等功能。
+            </div>
+            <ul class="tool-description" style="margin-top: 10px; margin-left: 20px;">
+                <li>批量烧录支持</li>
+                <li>自动化生产流程</li>
+                <li>生产数据统计</li>
+                <li>简洁的操作界面</li>
+            </ul>
+        </div>
+
+        <!-- 服务器状态区域 -->
+        <div class="card" style="margin-top: 30px;">
+            <h4 style="margin-bottom: 15px; color: #333;">🖥️ 服务器状态</h4>
             <div class="status-item">
-                <span class="status-label">Server Status:</span>
-                <span class="status-value status-ok" id="server-status">Checking...</span>
+                <span class="status-label">服务状态:</span>
+                <span class="status-value status-ok" id="server-status">检查中...</span>
             </div>
             <div class="status-item">
-                <span class="status-label">Environment:</span>
+                <span class="status-label">运行环境:</span>
                 <span class="status-value" id="environment">Arch Linux</span>
             </div>
             <div class="status-item">
-                <span class="status-label">Last Updated:</span>
+                <span class="status-label">最后更新:</span>
                 <span class="status-value" id="timestamp">--</span>
             </div>
+            <button class="btn" onclick="checkStatus()" style="margin-top: 15px;">刷新状态</button>
         </div>
-        
-        <button class="btn" onclick="checkStatus()">Refresh Status</button>
-        
+
         <div class="info">
-            <strong>Connection Info:</strong>
-            Access via FRP: <code>Your_ECS_IP:6001</code><br>
-            Local: <code>http://localhost:3000</code>
+            <strong>📡 连接信息:</strong>
+            公网访问: <code>https://www.gumpyang.com.cn/webserialburn/</code><br>
+            本地访问: <code>http://localhost:3000</code>
         </div>
     </div>
 
@@ -131,22 +69,29 @@
             return date.toLocaleString('zh-CN');
         }
 
+        function goToTool(url) {
+            window.location.href = url;
+        }
+
         async function checkStatus() {
             try {
                 const response = await fetch('/api/status');
                 const data = await response.json();
-                
-                document.getElementById('server-status').textContent = data.status === 'ok' ? 'Running' : 'Error';
+
+                document.getElementById('server-status').textContent = data.status === 'ok' ? '运行中' : '错误';
                 document.getElementById('timestamp').textContent = formatTime(data.timestamp);
             } catch (error) {
-                document.getElementById('server-status').textContent = 'Error';
+                document.getElementById('server-status').textContent = '连接失败';
                 document.getElementById('server-status').classList.remove('status-ok');
                 console.error('Failed to check status:', error);
             }
         }
 
-        checkStatus();
-        setInterval(checkStatus, 10000);
+        // 页面加载时检查状态
+        document.addEventListener('DOMContentLoaded', checkStatus);
+
+        // 每30秒自动刷新状态
+        setInterval(checkStatus, 30000);
     </script>
 </body>
 </html>
