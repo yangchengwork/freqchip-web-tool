@@ -59,10 +59,10 @@ server {
     access_log /var/log/nginx/web-burn-access.log;
     error_log /var/log/nginx/web-burn-error.log;
 
-    # 反向代理到本地开发服务器
-    location / {
-        # 代理到frp映射的本地端口
-        proxy_pass http://127.0.0.1:6000;
+    # 烧录工具专用路径 - 反向代理到本地开发服务器
+    location /webserialburn/ {
+        # 代理到frp映射的本地端口,并去除路径前缀
+        proxy_pass http://127.0.0.1:6000/;
         
         # 请求头配置
         proxy_set_header Host $host;
@@ -87,12 +87,19 @@ server {
         proxy_request_buffering off;
     }
     
-    # 静态文件缓存(可选)
-    location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf)$ {
+    # 烧录工具静态资源路径
+    location ~* ^/webserialburn/.*\.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf)$ {
         proxy_pass http://127.0.0.1:6000;
         proxy_set_header Host $host;
         expires 7d;
         add_header Cache-Control "public, immutable";
+    }
+    
+    # 根路径由ECS本地处理(其他应用)
+    location / {
+        root /var/www/html;
+        index index.html index.htm;
+        try_files $uri $uri/ =404;
     }
     
     # 禁止访问隐藏文件
@@ -178,17 +185,17 @@ http {
 
 ### 3. IP白名单
 
-仅允许特定IP访问:
+仅允许特定IP访问烧录工具:
 
 ```nginx
 server {
     # ...
-    location / {
+    location /webserialburn/ {
         allow 192.168.1.0/24;    # 允许内网
         allow 1.2.3.4;           # 允许特定IP
         deny all;                # 拒绝其他
         
-        proxy_pass http://127.0.0.1:6000;
+        proxy_pass http://127.0.0.1:6000/;
     }
 }
 ```
@@ -211,11 +218,11 @@ sudo htpasswd /etc/nginx/.htpasswd user2
 配置Nginx:
 
 ```nginx
-location / {
+location /webserialburn/ {
     auth_basic "Restricted Access";
     auth_basic_user_file /etc/nginx/.htpasswd;
     
-    proxy_pass http://127.0.0.1:6000;
+    proxy_pass http://127.0.0.1:6000/;
 }
 ```
 
@@ -224,7 +231,7 @@ location / {
 如需跨域访问:
 
 ```nginx
-location / {
+location /webserialburn/ {
     # CORS headers
     add_header Access-Control-Allow-Origin *;
     add_header Access-Control-Allow-Methods "GET, POST, PUT, DELETE, OPTIONS";
@@ -235,7 +242,7 @@ location / {
         return 204;
     }
     
-    proxy_pass http://127.0.0.1:6000;
+    proxy_pass http://127.0.0.1:6000/;
 }
 ```
 
@@ -379,10 +386,12 @@ server {
 ### 3. 限制请求方法
 
 ```nginx
-location / {
+location /webserialburn/ {
     limit_except GET POST PUT DELETE {
         deny all;
     }
+    
+    proxy_pass http://127.0.0.1:6000/;
 }
 ```
 

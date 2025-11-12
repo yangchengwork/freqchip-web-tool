@@ -71,14 +71,15 @@ FreqChip Web烧录工具是一个基于Web的芯片烧录解决方案,支持通�
 ```
 用户浏览器
   │
-  ├─1─→ HTTPS请求: https://yourdomain.com
+  ├─1─→ HTTPS请求: https://yourdomain.com/webserialburn/
   │
   ▼
 ECS Nginx
   │
   ├─2─→ SSL终止,解密HTTPS
   │
-  ├─3─→ 反向代理到 http://127.0.0.1:6000
+  ├─3─→ 路径匹配 /webserialburn/ → 反向代理到 http://127.0.0.1:6000/
+  │     (去除 /webserialburn/ 前缀)
   │
   ▼
 ECS FRP Server (frps)
@@ -304,8 +305,10 @@ sudo certbot certonly --standalone \
 
 3. 浏览器访问:
    ```
-   https://yourdomain.com
+   https://yourdomain.com/webserialburn/
    ```
+   
+   注意:根路径 `https://yourdomain.com/` 由ECS本地处理,仅 `/webserialburn/` 路径转发到本地烧录工具
 
 4. 检查SSL证书:
    - 浏览器地址栏应显示锁图标

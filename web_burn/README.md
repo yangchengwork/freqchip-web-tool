@@ -10,8 +10,11 @@ FreqChip Web烧录工具是一个基于Web的芯片烧录解决方案,支持通�
 Internet → 阿里云ECS (Nginx + SSL + FRP Server) → 本地环境 (FRP Client + Web应用) → FreqChip芯片
 ```
 
+- **访问地址**: 
+  - ECS首页: `https://www.gumpyang.com.cn`
+  - 烧录工具: `https://www.gumpyang.com.cn/webserialburn`
 - **阿里云ECS**: 提供公网入口、SSL证书、反向代理
-- **内网穿透(FRP)**: 连接ECS与本地开发/生产环境
+- **内网穿透(FRP)**: 将 `/webserialburn/` 路径的请求转发到本地环境
 - **本地环境**: Windows开发或Linux生产,运行Web应用并通过USB连接芯片
 
 ## 快速开始
