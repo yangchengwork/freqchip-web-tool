@@ -1,0 +1,35 @@
+{
+  "name": "freqchip-web-burn-vue",
+  "version": "1.0.0",
+  "description": "FreqChip Web烧录工具 - Vue3微前端架构",
+  "private": true,
+  "workspaces": [
+    "main-app",
+    "sub-apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev:main\" \"npm run dev:sub-apps\"",
+    "dev:main": "cd main-app && npm run dev",
+    "dev:sub-apps": "concurrently \"npm run dev:serial-burn\" \"npm run dev:bluetooth-upgrade\" \"npm run dev:programmer-config\"",
+    "dev:serial-burn": "cd sub-apps/serial-burn && npm run dev",
+    "dev:bluetooth-upgrade": "cd sub-apps/bluetooth-upgrade && npm run dev",
+    "dev:programmer-config": "cd sub-apps/programmer-config && npm run dev",
+    "build": "npm run build:main && npm run build:sub-apps",
+    "build:main": "cd main-app && npm run build",
+    "build:sub-apps": "concurrently \"npm run build:serial-burn\" \"npm run build:bluetooth-upgrade\" \"npm run build:programmer-config\"",
+    "build:serial-burn": "cd sub-apps/serial-burn && npm run build",
+    "build:bluetooth-upgrade": "cd sub-apps/bluetooth-upgrade && npm run build",
+    "build:programmer-config": "cd sub-apps/programmer-config && npm run build",
+    "install:all": "npm install && npm run install:workspaces",
+    "install:workspaces": "npm install --workspaces",
+    "clean": "rimraf main-app/dist sub-apps/*/dist node_modules/*/node_modules"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.0",
+    "rimraf": "^5.0.0"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=9.0.0"
+  }
+}
