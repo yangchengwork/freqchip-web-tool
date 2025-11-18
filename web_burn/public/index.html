@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FreqChip Web烧录工具</title>
-    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="css/main.css">
 </head>
 <body>
     <div class="container">
@@ -12,7 +12,7 @@
         <p class="subtitle">选择适合您的烧录工具</p>
 
         <!-- 工具选择区域 -->
-        <div class="tool-card" onclick="goToTool('/develop/')">
+        <div class="tool-card" onclick="goToTool('develop/')">
             <h3>🔬 研发烧录工具</h3>
             <div class="tool-description">
                 适合开发人员和调试工程师使用，支持单芯片烧录、调试参数配置、实时日志输出等功能。
@@ -25,7 +25,7 @@
             </ul>
         </div>
 
-        <div class="tool-card" onclick="goToTool('/programmer/')" style="margin-top: 20px;">
+        <div class="tool-card" onclick="goToTool('programmer/')" style="margin-top: 20px;">
             <h3>🏭 烧录器烧录工具</h3>
             <div class="tool-description">
                 适合生产线和批量烧录使用，支持多芯片同时烧录、自动化流程、生产数据统计等功能。
@@ -75,7 +75,7 @@
 
         async function checkStatus() {
             try {
-                const response = await fetch('/api/status');
+                const response = await fetch('api/status');
                 const data = await response.json();
 
                 document.getElementById('server-status').textContent = data.status === 'ok' ? '运行中' : '错误';
