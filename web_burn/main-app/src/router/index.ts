@@ -27,6 +27,11 @@ const routes: Array<RouteRecordRaw> = [
     component: import.meta.env.DEV
       ? () => import('@/components/MicroAppContainer.vue')
       : () => import('@/views/ProgrammerConfig.vue')
+  },
+  {
+    path: '/devburntools',
+    name: 'DevBurnTools',
+    component: () => import('@/components/DevBurnToolsContainer.vue')
   }
 ]
 

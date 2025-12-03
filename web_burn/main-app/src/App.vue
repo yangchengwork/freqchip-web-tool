@@ -29,6 +29,10 @@
               <el-icon><Setting /></el-icon>
               <span>烧录器配置</span>
             </el-menu-item>
+            <el-menu-item index="/devburntools">
+              <el-icon><Tools /></el-icon>
+              <span>开发烧录工具</span>
+            </el-menu-item>
           </el-menu>
           <div class="header-status">
             <el-tag :type="serverStatus.type" size="small">
@@ -48,7 +52,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import { House, Connection, Link, Setting } from '@element-plus/icons-vue'
+import { House, Connection, Link, Setting, Tools } from '@element-plus/icons-vue'
 
 interface ServerStatus {
   type: 'success' | 'danger' | 'warning'

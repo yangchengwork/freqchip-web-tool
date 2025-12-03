@@ -146,3 +146,7 @@ sudo ufw allow 3000/tcp
 - 确认Nginx反向代理配置正确
 - 检查SSL证书有效性
 - 验证域名DNS解析
+- 本地 wsl 部署使用 ssh arch-wsl 由我来输入密码完成
+- 部署到wsl2服务使用ssh命令，具体命令是 ssh -p 1022 gump@localhost
+- 修改登录命令，使用 ssh -p 1022 arch-wsl 不需要登录密码
+- 明确一点 frp 服务器的连接端口是 17080

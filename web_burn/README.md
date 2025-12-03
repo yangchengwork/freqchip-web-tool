@@ -47,6 +47,7 @@ Internet → 阿里云ECS (Nginx + SSL + FRP Server) → 本地环境 (FRP Clien
    - 本地安装frpc客户端
    - 配置隧道映射
    - 设置开机自启
+   - [WSL2环境FRP配置](./frp/README.md) - 专门针对WSL2环境的FRP客户端配置指南
 
 4. **[完整部署架构](./docs/04-deployment-architecture.md)**
    - 系统架构详解
@@ -81,6 +82,21 @@ Internet → 阿里云ECS (Nginx + SSL + FRP Server) → 本地环境 (FRP Clien
 | 文档 | 说明 |
 |------|------|
 | [04-deployment-architecture.md](./docs/04-deployment-architecture.md) | 完整部署架构、流程和故障排查 |
+| [06-architecture-guide.md](./docs/06-architecture-guide.md) | 系统架构设计指南 |
+
+### 部署规范
+
+| 文档 | 说明 |
+|------|------|
+| [07-quick-deployment.md](./docs/07-quick-deployment.md) | 15分钟快速部署指南 |
+| [08-deployment-spec.md](./docs/08-deployment-spec.md) | 详细技术规范和运维指南 |
+
+### 自动化脚本
+
+| 脚本 | 说明 |
+|------|------|
+| [scripts/deploy.sh](./scripts/deploy.sh) | 自动化部署脚本 |
+| [scripts/health-check.sh](./scripts/health-check.sh) | 健康检查脚本 |
 
 ## 目录结构
 
@@ -90,8 +106,28 @@ web_burn/
 │   ├── 01-ssl-certificate.md          # SSL证书申请指南
 │   ├── 02-nginx-config.md             # Nginx配置指南
 │   ├── 03-frp-setup.md                # FRP内网穿透配置
-│   └── 04-deployment-architecture.md  # 部署架构说明
-├── AGENTS.md                          # Qoder工作指南
+│   ├── 04-deployment-architecture.md  # 部署架构说明
+│   ├── 05-archlinux-dev-setup.md      # Arch Linux开发环境配置
+│   ├── 06-architecture-guide.md       # 系统架构设计指南
+│   ├── 07-quick-deployment.md         # 快速部署指南
+│   └── 08-deployment-spec.md          # 详细技术规范
+├── frp/                               # FRP客户端配置(W SL2环境)
+│   ├── frpc.toml                      # FRP客户端配置文件
+│   ├── README.md                      # WSL2环境FRP配置说明
+│   └── scripts/                       # FRP相关脚本
+│       ├── install-frpc-wsl.sh        # FRP客户端安装脚本(WSL2)
+│       ├── frpc-wsl.sh                # FRP客户端管理脚本(WSL2)
+│       ├── setup-port-forward.bat     # Windows端口转发配置脚本
+│       ├── cleanup-port-forward.bat   # Windows端口转发清理脚本
+│       └── windows-firewall-config.bat # Windows防火墙配置脚本
+├── scripts/                           # 自动化脚本
+│   ├── deploy.sh                      # 自动化部署脚本
+│   └── health-check.sh                # 健康检查脚本
+├── main-app/                          # Vue3微前端应用
+├── public/                            # 传统架构静态资源
+├── app.js                             # 统一应用入口
+├── server.js                          # 传统Node.js服务器
+├── AGENTS.md                          # 协作开发规范
 └── README.md                          # 本文件
 ```
 
@@ -104,15 +140,42 @@ web_burn/
 - **内网穿透**: FRP Server (frps)
 
 ### 客户端(本地环境)
-- **开发环境**: Windows 11
-- **生产环境**: Linux
+- **开发环境**: Windows 11 (支持WSL2) / Arch Linux
+- **生产环境**: Linux (Ubuntu/CentOS/Arch)
 - **内网穿透**: FRP Client (frpc)
-- **Web应用**: Node.js (待开发)
+- **Web应用**: Node.js + Vue3微前端架构
+- **WSL2支持**: 提供专门的FRP配置脚本和端口转发解决方案
 
 ### 通信协议
 - **外部访问**: HTTPS (443)
+- **应用服务**: HTTP (3000)
 - **内网穿透**: FRP隧道 (7000)
-- **芯片通信**: USB串口
+- **芯片通信**: USB串口 / Web Serial API
+
+## 快速部署
+
+### 一键部署
+```bash
+# 下载并执行部署脚本
+sudo curl -fsSL https://your-domain.com/scripts/deploy.sh | bash
+
+# 或使用Git克隆后执行
+git clone <repository-url>
+cd web_burn
+sudo ./scripts/deploy.sh --env production
+```
+
+### 健康检查
+```bash
+# 快速健康检查
+./scripts/health-check.sh --quick
+
+# 完整健康检查
+./scripts/health-check.sh --full
+
+# 持续监控
+./scripts/health-check.sh --continuous --interval 300
+```
 
 ## 开发规范
 
