@@ -116,6 +116,13 @@ const tools: Tool[] = [
     description: '配置和管理烧录器参数，支持批量烧录操作',
     icon: Setting,
     path: '/programmer-config'
+  },
+  {
+    id: 'devburntools',
+    title: '开发烧录工具',
+    description: '专业开发环境下的芯片烧录工具，支持高级调试功能',
+    icon: Tools,
+    path: '/devburntools'
   }
 ]
 
