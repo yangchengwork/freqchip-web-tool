@@ -1,6 +1,8 @@
-# FreqChip Web烧录工具 - WSL2部署指南
+# FreqChip Web烧录工具 - 微前端架构部署指南
 
-本文档记录了通过FRP隧道将WSL2环境中的Vue3应用部署到公网HTTPS的完整步骤。
+> **重要提示**: 本文档已更新以反映当前的微前端架构。如需了解与之前版本的差异，请参考 [部署差异对比分析](./DEPLOYMENT-DIFFERENCE-ANALYSIS.md)。
+
+本文档记录了通过FRP隧道将WSL2环境中的微前端应用（Vue3主应用 + Vue2烧录工具）部署到公网HTTPS的完整步骤。
 
 ## 目录
 
@@ -8,10 +10,11 @@
 - [环境要求](#环境要求)
 - [部署步骤](#部署步骤)
   - [1. WSL2环境准备](#1-wsl2环境准备)
-  - [2. Vue3项目部署](#2-vue3项目部署)
+  - [2. 微前端应用部署](#2-微前端应用部署)
   - [3. FRP客户端配置](#3-frp客户端配置)
   - [4. ECS服务器配置](#4-ecs服务器配置)
   - [5. 验证部署](#5-验证部署)
+- [一键部署脚本](#一键部署脚本)
 - [故障排查](#故障排查)
 - [常用命令](#常用命令)
 
@@ -19,19 +22,37 @@
 
 ## 架构概览
 
+### 微前端架构流程
 ```
-用户浏览器 → 阿里云ECS (Nginx + SSL + FRP Server) → WSL2 (FRP Client + Vue3) → USB → FreqChip芯片
+用户浏览器 → 阿里云ECS (Nginx + SSL + FRP Server) → WSL2 (FRP Client + Vue3主应用) → iframe → Vue2烧录工具 → USB → FreqChip芯片
 ```
+
+### 应用组成
+- **Vue3主应用**: 负责UI框架、导航和用户管理 (端口3000)
+- **Vue2烧录工具**: 负责串口通信和芯片烧录 (端口8082)
+- **集成方式**: 通过iframe实现应用间通信
 
 **访问路径**：
-- 开发环境：`http://localhost:3000/webserialburn/`
-- 生产环境：`https://www.gumpyang.com.cn/webserialburn/`
+- 开发环境：
+  - Vue3主应用：`http://localhost:3000`
+  - 烧录工具：`http://localhost:8082`
+  - 集成界面：`http://localhost:3000/webserialburn/devburntools`
+- 生产环境：
+  - 直接访问：`https://www.gumpyang.com.cn/webserialburn/`
+  - 主应用集成：`https://www.gumpyang.com.cn/webserialburn/devburntools`
 
 **关键配置**：
-- Vue3端口：`3000`
+- Vue3主应用端口：`3000`
+- 烧录工具端口：`8082`
 - FRP服务端口：`17080`
-- FRP映射端口：`6001`
+- FRP映射端口：`6001` (主应用) + `6002` (烧录工具)
 - Nginx HTTPS端口：`443`
+
+### 端口映射表
+| 应用 | 本地端口 | 外网端口 | 用途 |
+|------|----------|----------|------|
+| Vue3主应用 | 3000 | 6001 | 主界面和导航 |
+| 烧录工具 | 8082 | 6002 | 芯片烧录功能 |
 
 ---
 
@@ -79,52 +100,102 @@ cd ~/work/freqchip_sz/web_burn
 
 ---
 
-### 2. Vue3项目部署
+### 2. 微前端应用部署
 
-#### 2.1 从Windows复制Vue3项目到WSL2
+#### 2.1 项目结构复制
 
 ```bash
 # 在Windows PowerShell中执行
+scp -P 1022 -r "C:\Users\gumpy\work\freqchip_sz\tools\projects\webtools_spec\web_burn\main-app" arch-wsl:/home/gump/work/freqchip_sz/web_burn/
 scp -P 1022 -r "C:\Users\gumpy\work\freqchip_sz\tools\projects\webtools_spec\web_burn\.freq_uart_download" arch-wsl:/home/gump/work/freqchip_sz/web_burn/
-
-# 复制关键文件
-scp -P 1022 "C:\Users\gumpy\work\freqchip_sz\tools\projects\webtools_spec\web_burn\.freq_uart_download\package.json" arch-wsl:/home/gump/work/freqchip_sz/web_burn/.freq_uart_download/
-scp -P 1022 "C:\Users\gumpy\work\freqchip_sz\tools\projects\webtools_spec\web_burn\.freq_uart_download\vue.config.js" arch-wsl:/home/gump/work/freqchip_sz/web_burn/.freq_uart_download/
-scp -P 1022 -r "C:\Users\gumpy\work\freqchip_sz\tools\projects\webtools_spec\web_burn\.freq_uart_download\src" arch-wsl:/home/gump/work/freqchip_sz/web_burn/.freq_uart_download/
-scp -P 1022 -r "C:\Users\gumpy\work\freqchip_sz\tools\projects\webtools_spec\web_burn\.freq_uart_download\public" arch-wsl:/home/gump/work/freqchip_sz/web_burn/.freq_uart_download/
+scp -P 1022 -r "C:\Users\gumpy\work\freqchip_sz\tools\projects\webtools_spec\web_burn\frp" arch-wsl:/home/gump/work/freqchip_sz/web_burn/
+scp -P 1022 "C:\Users\gumpy\work\freqchip_sz\tools\projects\webtools_spec\web_burn\deploy.sh" arch-wsl:/home/gump/work/freqchip_sz/web_burn/
 ```
 
-#### 2.2 配置Vue3项目
+#### 2.2 Vue3主应用配置
 
-创建或更新 `vue.config.js`：
+主应用使用Vite构建，配置文件 (`main-app/vite.config.ts`)：
+
+```typescript
+import { defineConfig } from 'vite'
+import vue from '@vitejs/plugin-vue'
+import { resolve } from 'path'
+
+export default defineConfig({
+  plugins: [vue()],
+  base: '/webserialburn/',  // 关键配置：设置基础路径
+  server: {
+    port: 3000,
+    host: '0.0.0.0',
+    strictPort: true,
+    cors: true,
+    allowedHosts: ['www.gumpyang.com.cn', 'gumpyang.com.cn', 'localhost', '127.0.0.1'],
+    headers: {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+    },
+    origin: 'https://www.gumpyang.com.cn',
+    hmr: false,  // 禁用HMR以避免FRP隧道下的WebSocket问题
+    watch: null,  // 禁用watch以避免FRP隧道下的文件监听问题
+  },
+  resolve: {
+    alias: {
+      '@': resolve(__dirname, 'src')
+    }
+  },
+  build: {
+    outDir: 'dist',
+    assetsDir: 'assets',
+    sourcemap: false,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          vue: ['vue', 'vue-router', 'pinia'],
+          elementPlus: ['element-plus'],
+          utils: ['axios']
+        }
+      }
+    }
+  },
+  preview: {
+    port: 3000,
+    host: '0.0.0.0',
+    strictPort: true,
+    cors: true,
+    headers: {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+    }
+  }
+})
+```
+
+**关键配置说明**：
+- `base: '/webserialburn/'` - **必须配置**，否则静态资源路径会缺少前缀导致404
+- `hmr: false` - 禁用热模块替换，避免FRP隧道下WebSocket连接问题
+- `preview` 配置用于生产环境预览
+
+#### 2.3 烧录工具配置
+
+烧录工具配置文件 (`.freq_uart_download/vue.config.js`)：
 
 ```javascript
 const path = require('path')
 const fs = require('fs')
-
-// 检查证书文件是否存在
-const certPath = path.resolve(__dirname, 'localhost.pem')
-const keyPath = path.resolve(__dirname, 'localhost-key.pem')
-
-let httpsConfig = true // 默认使用自签名证书
-
-// 如果证书文件存在，则使用它们
-if (fs.existsSync(certPath) && fs.existsSync(keyPath)) {
-  httpsConfig = {
-    key: fs.readFileSync(keyPath),
-    cert: fs.readFileSync(certPath)
-  }
-}
 
 module.exports = {
   publicPath: process.env.NODE_ENV === 'production' ? '/webserialburn/' : '/',
   devServer: {
     https: false,
     host: '0.0.0.0',
-    port: 3000,
+    port: 8082,  // 重要：使用8082端口避免冲突
     allowedHosts: 'all',
     headers: {
-      'Access-Control-Allow-Origin': '*'
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization'
     },
     proxy: {
       '/api': {
@@ -140,39 +211,97 @@ module.exports = {
 }
 ```
 
-#### 2.3 安装依赖并启动Vue3服务
+烧录工具package.json更新 (`.freq_uart_download/package.json`)：
+
+```json
+"scripts": {
+  "serve": "vue-cli-service serve --port 8082",
+  "serve:https": "vue-cli-service serve --https --port 8082",
+  "serve:3000": "vue-cli-service serve --port 3000",
+  "build": "vue-cli-service build",
+  "lint": "vue-cli-service lint",
+  "test:unit": "jest"
+}
+```
+
+#### 2.4 安装依赖
 
 ```bash
 # 在WSL2中执行
-cd /home/gump/work/freqchip_sz/web_burn/.freq_uart_download
+cd /home/gump/work/freqchip_sz/web_burn
 
-# 安装依赖
+# 安装主应用依赖
+cd main-app
 npm install
 
-# 启动开发服务器（生产模式）
-NODE_ENV=production nohup npm run serve -- --host 0.0.0.0 >/tmp/vue3.log 2>&1 </dev/null &
+# 安装烧录工具依赖
+cd ../.freq_uart_download
+npm install
+```
+
+#### 2.5 构建和启动服务
+
+**主应用（使用Vite构建）**：
+
+```bash
+# 在WSL2中执行
+cd /home/gump/work/freqchip_sz/web_burn/main-app
+
+# 构建生产版本
+npm run build
+
+# 启动预览服务（生产模式）
+nohup npm run preview -- --host 0.0.0.0 --port 3000 > /tmp/main-app.log 2>&1 &
 
 # 查看日志
-tail -f /tmp/vue3.log
+tail -f /tmp/main-app.log
+```
+
+**预期输出**：
+```
+➜  Local:   http://localhost:3000/webserialburn/
+➜  Network: http://172.27.250.71:3000/webserialburn/
+
+App is served in production mode.
+```
+
+**烧录工具（Vue CLI）**：
+
+```bash
+# 启动烧录工具 (8082端口)
+cd /home/gump/work/freqchip_sz/web_burn/.freq_uart_download
+NODE_ENV=production nohup npm run serve > /tmp/burn-tools.log 2>&1 &
+
+# 查看日志
+tail -f /tmp/burn-tools.log
 ```
 
 **预期输出**：
 ```
 App running at:
-  - Local:   http://localhost:3000/webserialburn/ 
-  - Network: http://172.27.250.71:3000/webserialburn/
-
-  App is served in production mode.
+  - Local:   http://localhost:8082/
+  - Network: http://172.27.250.71:8082/
 ```
 
-#### 2.4 验证Vue3服务
+#### 2.6 验证服务
 
 ```bash
-# 测试本地访问
+# 测试主应用
 curl -I http://localhost:3000/webserialburn/
 
-# 应返回 HTTP/1.1 200 OK
+# 测试静态资源
+curl -I http://localhost:3000/webserialburn/assets/index-4IWqj3AX.js
+
+# 测试烧录工具（如果单独部署）
+curl -I http://localhost:8082/
 ```
+
+所有服务都应返回 HTTP/1.1 200 OK。
+
+**重要提示**：
+- 主应用必须先执行 `npm run build` 构建，再用 `npm run preview` 预览
+- 访问路径必须包含 `/webserialburn/` 前缀
+- 静态资源路径会自动包含 `/webserialburn/assets/` 前缀
 
 ---
 
@@ -180,24 +309,33 @@ curl -I http://localhost:3000/webserialburn/
 
 #### 3.1 创建FRP配置文件
 
-创建 `~/frpc.toml`：
+创建 `~/frpc.toml`（或更新现有配置）：
 
 ```toml
 serverAddr = "www.gumpyang.com.cn"
 serverPort = 17080
 
+# Vue3主应用代理 (端口3000 -> 外网6001)
 [[proxies]]
-name = "wsl-sz-web"
+name = "wsl-sz-web-main"
 type = "tcp"
 localIP = "127.0.0.1"
 localPort = 3000
 remotePort = 6001
+
+# 烧录工具代理 (端口8082 -> 外网6002)
+[[proxies]]
+name = "wsl-sz-web-tools"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 8082
+remotePort = 6002
 ```
 
-**注意**：
-- 使用 `tcp` 模式而非 `http` 模式
-- `localPort` 必须是 `3000`（Vue3服务端口）
-- `remotePort` 必须是 `6001`（与ECS Nginx配置对应）
+**重要说明**：
+- 使用 `tcp` 模式确保稳定的内网穿透
+- 需要两个代理配置分别映射3000和8082端口
+- `remotePort` 6001和6002需要与ECS Nginx配置对应
 
 #### 3.2 启动FRP客户端
 
@@ -205,27 +343,33 @@ remotePort = 6001
 # 停止旧的FRP进程
 pkill frpc
 
-# 启动FRP客户端
-nohup frpc -c ~/frpc.toml > ~/frpc.log 2>&1 &
+# 启动FRP客户端（在项目根目录）
+cd /home/gump/work/freqchip_sz/web_burn
+nohup frpc -c frp/frpc.toml > logs/frp-client.log 2>&1 &
 
 # 查看日志
-tail -f ~/frpc.log
+tail -f logs/frp-client.log
 ```
 
 **预期输出**：
 ```
 [I] [client/service.go:317] login to server success, get run id [xxx]
-[I] [proxy/proxy_manager.go:177] proxy added: [wsl-sz-web]
-[I] [client/control.go:172] [wsl-sz-web] start proxy success
+[I] [proxy/proxy_manager.go:177] proxy added: [wsl-sz-web-main]
+[I] [proxy/proxy_manager.go:177] proxy added: [wsl-sz-web-tools]
+[I] [client/control.go:172] [wsl-sz-web-main] start proxy success
+[I] [client/control.go:172] [wsl-sz-web-tools] start proxy success
 ```
 
 #### 3.3 验证FRP隧道
 
 ```bash
-# 测试FRP映射的6001端口
-curl -I http://www.gumpyang.com.cn:6001/webserialburn/
+# 测试主应用FRP映射
+curl -I http://www.gumpyang.com.cn:6001
 
-# 应返回 HTTP/1.1 200 OK
+# 测试烧录工具FRP映射
+curl -I http://www.gumpyang.com.cn:6002
+
+# 两个端口都应返回 HTTP/1.1 200 OK
 ```
 
 ---
@@ -291,12 +435,20 @@ server {
     access_log /var/log/nginx/web-burn-access.log;
     error_log /var/log/nginx/web-burn-error.log;
 
+    # 处理无末尾斜杠的请求（重定向到带斜杠版本）
+    location = /webserialburn {
+        return 301 /webserialburn/;
+    }
+
     # 烧录工具专用路径 - 反向代理到本地开发服务器
     location /webserialburn/ {
         # 代理到frp映射的本地端口，保留完整路径
         proxy_pass http://127.0.0.1:6001;
         
-        # 关键：末尾不要有斜杠！否则会去除路径前缀
+        # 关键配置说明：
+        # 1. proxy_pass末尾不要有斜杠！否则会去除路径前缀
+        # 2. 禁用自动重定向，避免Vite的重定向与Nginx冲突
+        proxy_redirect off;
 
         # 请求头配置
         proxy_set_header Host $host;
@@ -339,6 +491,8 @@ server {
 - `proxy_pass http://127.0.0.1:6001;` - **末尾不要有斜杠**
 - 如果有斜杠 `/`，Nginx会去除 `/webserialburn/` 前缀
 - 无斜杠时，完整路径会被保留并转发
+- `proxy_redirect off;` - **必须添加**，禁用Nginx的自动重定向功能，避免与Vite的重定向机制冲突
+- `location = /webserialburn` - 处理无末尾斜杠的请求，强制重定向到 `/webserialburn/`
 
 #### 4.3 重新加载Nginx
 
@@ -362,6 +516,45 @@ curl -I http://127.0.0.1:6001/webserialburn/
 # 应返回 HTTP/1.1 200 OK
 ```
 
+## 一键部署脚本
+
+### 使用自动化脚本部署
+
+推荐使用项目提供的 `deploy.sh` 脚本进行一键部署：
+
+```bash
+# 在WSL2中执行
+cd /home/gump/work/freqchip_sz/web_burn
+chmod +x deploy.sh
+./deploy.sh
+```
+
+**脚本功能**：
+- ✅ 验证配置文件一致性
+- ✅ 检查端口可用性(3000, 8082)
+- ✅ 停止现有服务避免冲突
+- ✅ 按序启动烧录工具(8082端口)
+- ✅ 启动Vue3主应用(3000端口)
+- ✅ 启动FRP客户端
+- ✅ 验证所有服务状态
+- ✅ 显示服务信息和访问地址
+
+**预期输出**：
+```
+🚀 FreqChip Web烧录工具启动脚本
+================================
+[INFO] ✓ 烧录工具端口配置正确 (8082)
+[INFO] ✓ 烧录工具package.json脚本配置正确
+[INFO] ✓ FRP配置包含8082端口映射
+[INFO] 配置验证通过！
+[STEP] 启动Vue3主应用 (端口: 3000)...
+[STEP] 启动烧录工具 (端口: 8082)...
+[STEP] 启动FRP客户端...
+[INFO] ✓ Vue3主应用 (端口: 3000) - 运行正常
+[INFO] ✓ 烧录工具 (端口: 8082) - 运行正常
+🎉 启动完成! 所有服务运行正常。
+```
+
 ---
 
 ### 5. 验证部署
@@ -369,18 +562,21 @@ curl -I http://127.0.0.1:6001/webserialburn/
 #### 5.1 完整链路测试
 
 ```bash
-# 1. WSL2本地测试
+# 1. WSL2本地测试 - 主应用
 curl -I http://localhost:3000/webserialburn/
 
-# 2. FRP隧道测试
+# 2. 测试静态资源（注意：文件名会根据构建变化）
+curl -I http://localhost:3000/webserialburn/assets/index-4IWqj3AX.js
+
+# 3. FRP隧道测试
 curl -I http://www.gumpyang.com.cn:6001/webserialburn/
 
-# 3. HTTPS测试
+# 4. HTTPS测试
 curl -I https://www.gumpyang.com.cn/webserialburn/
 
-# 4. 测试静态资源
-curl -I https://www.gumpyang.com.cn/webserialburn/js/chunk-vendors.793f1c7a.js
-curl -I https://www.gumpyang.com.cn/webserialburn/css/app.157cfb94.css
+# 5. 测试HTTPS静态资源
+curl -I https://www.gumpyang.com.cn/webserialburn/assets/index-4IWqj3AX.js
+curl -I https://www.gumpyang.com.cn/webserialburn/assets/index-D1gaitFJ.css
 ```
 
 #### 5.2 浏览器访问
@@ -391,60 +587,82 @@ https://www.gumpyang.com.cn/webserialburn/
 ```
 
 **预期结果**：
-- 页面正常加载
+- 页面正常加载，显示富芮坤串口烧录工具界面
+- 微前端iframe正常加载
 - 无404错误
-- Console无错误
-- 可以看到 FreqChip 串口烧录工具界面
+- Console无跨域错误
+- 可以进行芯片型号选择、串口申请等操作
+
+#### 5.3 功能验证
+
+在浏览器中验证以下功能：
+- ✅ 芯片型号选择下拉框
+- ✅ 烧录选项（烧录固件、自动重启、擦除长度）
+- ✅ 文件上传功能
+- ✅ 串口申请和选择
+- ✅ 串口打开和关闭
+- ✅ 多语言切换（中文/English）
 
 ---
 
 ## 故障排查
 
-### 问题1：页面显示 "Invalid Host header"
-
-**原因**：Vue3开发服务器不允许该域名访问
-
-**解决方案**：
-在 `vue.config.js` 中添加：
-```javascript
-devServer: {
-  allowedHosts: 'all',
-  // ...
-}
-```
-
-### 问题2：静态资源404错误
+### 问题1：静态资源404错误
 
 **症状**：
 ```
 Failed to load resource: the server responded with a status of 404
-https://www.gumpyang.com.cn/js/app.js
+https://www.gumpyang.com.cn/assets/index-xxx.js
 ```
 
-**原因**：`publicPath` 配置错误
+**原因**：Vite配置中缺少 `base: '/webserialburn/'`
 
 **解决方案**：
-确认 `vue.config.js` 中：
-```javascript
-publicPath: process.env.NODE_ENV === 'production' ? '/webserialburn/' : '/',
-```
+1. 编辑 `main-app/vite.config.ts`
+2. 添加 `base: '/webserialburn/'` 配置
+3. 重新构建：`npm run build`
+4. 重启预览服务：`npm run preview -- --host 0.0.0.0 --port 3000`
 
-### 问题3：Nginx返回 "Cannot GET /"
+### 问题2：Nginx 302无限重定向循环
 
 **症状**：
-```html
-<pre>Cannot GET /</pre>
+```
+HTTP/1.1 302 Found
+Location: /webserialburn/
+（循环50次后超时）
 ```
 
-**原因**：`proxy_pass` 末尾有斜杠，去除了路径前缀
+**原因**：Nginx配置缺少 `proxy_redirect off;`
 
 **解决方案**：
+编辑 `/etc/nginx/sites-available/web-burn`，在 `location /webserialburn/` 块中添加：
 ```nginx
-# 错误配置
-proxy_pass http://127.0.0.1:6001/;  ❌
+proxy_redirect off;
+```
 
-# 正确配置
-proxy_pass http://127.0.0.1:6001;   ✅
+然后重新加载Nginx：
+```bash
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+### 问题3：端口冲突错误
+
+**症状**：
+```
+Error: listen EADDRINUSE :::3000
+```
+
+**原因**：端口已被占用
+
+**解决方案**：
+```bash
+# 停止占用端口的进程
+pkill -f vite
+pkill -f vue-cli-service
+
+# 检查端口状态
+lsof -i :3000
 ```
 
 ### 问题4：FRP连接失败
@@ -467,24 +685,61 @@ pkill frpc
 nohup frpc -c ~/frpc.toml > ~/frpc.log 2>&1 &
 ```
 
-### 问题5：ECS无法访问127.0.0.1:6001
+### 问题5：Vite构建后路径错误
 
-**原因**：FRP使用HTTP模式时，只监听公网IP
+**症状**：
+HTML中的资源路径缺少 `/webserialburn/` 前缀
+
+**原因**：未设置 `base` 选项或使用了开发模式
 
 **解决方案**：
-改用TCP模式（见 [3.1 创建FRP配置文件](#31-创建frp配置文件)）
+1. 确认 `vite.config.ts` 中有 `base: '/webserialburn/'`
+2. 必须先构建再预览：
+```bash
+npm run build
+npm run preview -- --host 0.0.0.0 --port 3000
+```
+3. 不要使用 `npm run dev`，开发模式不包含base路径
 
-### 问题6：MIME类型错误
+### 问题5：静态资源404错误
 
 **症状**：
 ```
-Refused to execute script because its MIME type ('text/html') is not executable
+Failed to load resource: the server responded with a status of 404
+https://www.gumpyang.com.cn/js/app.js
 ```
 
-**原因**：请求的JS/CSS文件返回了HTML（404页面）
+**原因**：publicPath配置错误或Nginx代理问题
 
 **解决方案**：
-检查静态资源路径是否正确，确认Nginx配置无误
+1. 确认烧录工具的publicPath配置：
+```javascript
+publicPath: process.env.NODE_ENV === 'production' ? '/webserialburn/' : '/'
+```
+
+2. 检查Nginx代理配置是否正确保留路径前缀
+
+### 问题6：配置不一致错误
+
+**症状**：
+- deploy.sh提示配置验证失败
+- 服务启动顺序错误
+
+**解决方案**：
+1. 运行配置检查：
+```bash
+./deploy.sh  # 会自动验证配置
+```
+
+2. 手动验证关键配置：
+```bash
+# 检查端口配置
+grep -n "port:" .freq_uart_download/vue.config.js
+grep -n "serve.*8082" .freq_uart_download/package.json
+grep -n "localPort.*8082" frp/frpc.toml
+```
+
+3. 参考[配置修复指南](./CONFIGURATION-FIX-GUIDE.md)进行详细修复
 
 ---
 
@@ -506,24 +761,31 @@ wsl --list --verbose
 wsl --shutdown
 ```
 
-### Vue3服务管理
+### 微前端服务管理
 
 ```bash
-# 启动Vue3开发服务器
+# 一键启动所有服务
+cd /home/gump/work/freqchip_sz/web_burn
+./deploy.sh
+
+# 手动启动烧录工具 (8082端口)
 cd /home/gump/work/freqchip_sz/web_burn/.freq_uart_download
-NODE_ENV=production npm run serve -- --host 0.0.0.0
+NODE_ENV=production nohup npm run serve > /tmp/burn-tools.log 2>&1 &
 
-# 后台运行
-NODE_ENV=production nohup npm run serve -- --host 0.0.0.0 >/tmp/vue3.log 2>&1 </dev/null &
+# 手动启动Vue3主应用 (3000端口)
+cd /home/gump/work/freqchip_sz/web_burn/main-app
+nohup npm run dev > /tmp/main-app.log 2>&1 &
 
-# 停止Vue3服务
-pkill -f vue-cli-service
+# 停止所有服务
+pkill -f 'vue-cli-service|vite.*dev|node.*serve|frpc'
 
 # 查看日志
-tail -f /tmp/vue3.log
+tail -f /tmp/burn-tools.log    # 烧录工具日志
+tail -f /tmp/main-app.log      # 主应用日志
+tail -f logs/frp-client.log    # FRP客户端日志
 
 # 查看进程
-ps aux | grep vue-cli-service
+ps aux | grep -E "(vue-cli-service|vite|frpc)"
 ```
 
 ### FRP管理
@@ -565,20 +827,27 @@ sudo tail -f /var/log/nginx/web-burn-error.log
 ### 测试命令
 
 ```bash
-# 测试WSL2本地
-curl -I http://localhost:3000/webserialburn/
+# 测试微前端本地服务
+curl -I http://localhost:3000      # Vue3主应用
+curl -I http://localhost:8082      # 烧录工具
+curl -I http://localhost:3000/webserialburn/devburntools  # 集成界面
 
-# 测试FRP隧道
-curl -I http://www.gumpyang.com.cn:6001/webserialburn/
+# 测试FRP隧道 (两个端口)
+curl -I http://www.gumpyang.com.cn:6001    # 主应用外网访问
+curl -I http://www.gumpyang.com.cn:6002    # 烧录工具外网访问
 
-# 测试HTTPS
+# 测试HTTPS最终访问
 curl -I https://www.gumpyang.com.cn/webserialburn/
 
-# 测试ECS本地6001端口
-curl -I http://127.0.0.1:6001/webserialburn/
+# 测试ECS本地端口
+curl -I http://127.0.0.1:6001
+curl -I http://127.0.0.1:6002
 
 # 查看完整响应
 curl -v https://www.gumpyang.com.cn/webserialburn/
+
+# 验证端口占用
+netstat -tlnp | grep -E ':(3000|8082)'
 ```
 
 ---
@@ -586,14 +855,19 @@ curl -v https://www.gumpyang.com.cn/webserialburn/
 ## 关键配置文件位置
 
 ### Windows环境
-- Vue3项目：`C:\Users\gumpy\work\freqchip_sz\tools\projects\webtools_spec\web_burn\.freq_uart_download`
+- Vue3主应用：`C:\Users\gumpy\work\freqchip_sz\tools\projects\webtools_spec\web_burn\main-app`
+- 烧录工具：`C:\Users\gumpy\work\freqchip_sz\tools\projects\webtools_spec\web_burn\.freq_uart_download`
 - FRP配置：`C:\Users\gumpy\work\freqchip_sz\tools\projects\webtools_spec\web_burn\frp\frpc.toml`
+- 部署脚本：`C:\Users\gumpy\work\freqchip_sz\tools\projects\webtools_spec\web_burn\deploy.sh`
 
 ### WSL2环境
-- Vue3项目：`/home/gump/work/freqchip_sz/web_burn/.freq_uart_download`
-- FRP配置：`~/frpc.toml`
-- Vue3日志：`/tmp/vue3.log`
-- FRP日志：`~/frpc.log`
+- Vue3主应用：`/home/gump/work/freqchip_sz/web_burn/main-app`
+- 烧录工具：`/home/gump/work/freqchip_sz/web_burn/.freq_uart_download`
+- FRP配置：`/home/gump/work/freqchip_sz/web_burn/frp/frpc.toml`
+- 主应用日志：`/tmp/main-app.log`
+- 烧录工具日志：`/tmp/burn-tools.log`
+- FRP日志：`/home/gump/work/freqchip_sz/web_burn/logs/frp-client.log`
+- 统一日志：`/home/gump/work/freqchip_sz/web_burn/logs/`
 
 ### ECS服务器
 - Nginx配置：`/etc/nginx/sites-available/web-burn`
@@ -621,7 +895,46 @@ curl -v https://www.gumpyang.com.cn/webserialburn/
 
 ---
 
+## 部署检查清单
+
+部署完成后，请按以下清单验证：
+
+- [ ] WSL2可以正常连接
+- [ ] Vue3主应用在3000端口运行
+- [ ] 烧录工具在8082端口运行
+- [ ] 本地访问 `http://localhost:3000` 返回200
+- [ ] 本地访问 `http://localhost:8082` 返回200
+- [ ] FRP客户端成功连接到服务器
+- [ ] FRP隧道 `http://www.gumpyang.com.cn:6001` 可访问
+- [ ] FRP隧道 `http://www.gumpyang.com.cn:6002` 可访问
+- [ ] ECS本地 `http://127.0.0.1:6001` 可访问
+- [ ] ECS本地 `http://127.0.0.1:6002` 可访问
+- [ ] Nginx配置正确，测试通过
+- [ ] HTTPS访问 `https://www.gumpyang.com.cn/webserialburn/` 正常
+- [ ] 静态资源（JS/CSS）加载正常
+- [ ] 浏览器Console无错误
+- [ ] 烧录工具功能页面正常
+- [ ] iframe加载无跨域错误
+
+## 相关文档
+
+- [部署差异对比分析](./DEPLOYMENT-DIFFERENCE-ANALYSIS.md) - 了解与之前版本的差异
+- [配置修复指南](./CONFIGURATION-FIX-GUIDE.md) - 详细的配置修复步骤
+- [微前端架构说明](./MICROFRONTEND-ARCHITECTURE.md) - 微前端架构详细说明
+- [微前端架构文档](./MICROFRONTEND-ARCHITECTURE.md) - 了解架构设计
+
 ## 更新日志
+
+### 2025-12-03 (重大更新)
+- 🔄 更新为微前端架构部署指南
+- ✅ 修复端口配置冲突问题 (3000 vs 8082)
+- ✅ 增强FRP配置支持双端口映射
+- ✅ 完善deploy.sh脚本配置验证
+- 📝 新增部署差异对比分析文档
+- 📝 新增配置修复指南
+- 📝 新增微前端架构说明文档
+- 🐛 修复CORS跨域配置问题
+- 🚀 添加一键部署脚本说明
 
 ### 2025-12-01
 - 初始版本
