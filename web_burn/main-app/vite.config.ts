@@ -4,6 +4,7 @@ import { resolve } from 'path'
 
 export default defineConfig({
   plugins: [vue()],
+  base: '/webserialburn/',
   server: {
     port: 3000,
     host: '0.0.0.0',
@@ -15,21 +16,23 @@ export default defineConfig({
       'Access-Control-Allow-Headers': 'Content-Type, Authorization'
     },
     origin: 'https://www.gumpyang.com.cn',
-    // 禁用HMR以避免FRP隧道下的WebSocket问题
-    hmr: false,
-    // 禁用watch以避免FRP隧道下的文件监听问题
-    watch: null,
+    // 启用 HMR 和文件监听
+    hmr: {
+      port: 3000,
+      host: '0.0.0.0'
+    },
+    watch: {
+      usePolling: false,
+      interval: 100
+    },
+    // 添加代理配置
     proxy: {
-      '/api': {
+      // 代理烧录工具的原始访问
+      '/dev-burn-tools-raw': {
         target: 'http://localhost:8082',
         changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/dev-burn-tools-raw/, ''),
         secure: false
-      },
-      '/webserialburn/devburntools-app': {
-        target: 'http://localhost:8082',
-        changeOrigin: true,
-        secure: false,
-        rewrite: (path) => path.replace(/^\/webserialburn\/devburntools-app/, '/')
       }
     }
   },
@@ -45,9 +48,9 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
-          vue: ['vue', 'vue-router'],
+          vue: ['vue', 'vue-router', 'pinia'],
           elementPlus: ['element-plus'],
-          qiankun: ['qiankun']
+          utils: ['axios']
         }
       }
     }

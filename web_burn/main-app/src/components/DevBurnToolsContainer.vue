@@ -43,7 +43,7 @@ const loadTimeout = ref<NodeJS.Timeout>()
 const iframeUrl = computed(() => {
   const baseUrl = import.meta.env.DEV
     ? 'http://localhost:8082'
-    : '/webserialburn/devburntools'
+    : '/dev-burn-tools-raw'
 
   // 添加时间戳避免缓存问题
   return `${baseUrl}?t=${Date.now()}`
