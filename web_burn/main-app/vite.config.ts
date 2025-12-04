@@ -24,16 +24,6 @@ export default defineConfig({
     watch: {
       usePolling: false,
       interval: 100
-    },
-    // 添加代理配置
-    proxy: {
-      // 代理烧录工具的原始访问
-      '/dev-burn-tools-raw': {
-        target: 'http://localhost:8082',
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/dev-burn-tools-raw/, ''),
-        secure: false
-      }
     }
   },
   resolve: {
