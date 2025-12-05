@@ -97,7 +97,7 @@
 
       <el-form :model="serialConfig" label-width="120px">
         <el-form-item>
-          <el-button @click="requestSerialPort" :disabled="!('serial' in navigator)">
+          <el-button @click="requestSerialPort" :disabled="!navigator || !('serial' in navigator)">
             <el-icon><Connection /></el-icon>
             申请串口
           </el-button>
@@ -148,7 +148,7 @@
 
     <!-- 浏览器兼容性提示 -->
     <el-alert
-      v-if="!('serial' in navigator)"
+      v-if="!navigator || !('serial' in navigator)"
       title="浏览器不支持Web Serial API"
       type="warning"
       description="请使用Chrome、Edge或Opera浏览器"
@@ -308,7 +308,7 @@ const handleFileChange = (file: any) => {
 
 // 请求串口
 const requestSerialPort = async () => {
-  if (!('serial' in navigator)) {
+  if (!navigator || !('serial' in navigator)) {
     ElMessage.warning(t.value.browserNotSupported)
     return
   }
@@ -335,6 +335,10 @@ const requestSerialPort = async () => {
 // 忘记串口
 const forgetSerialPort = async () => {
   try {
+    if (!navigator || !('serial' in navigator)) {
+      ElMessage.warning(t.value.browserNotSupported)
+      return
+    }
     const ports = await navigator.serial.getPorts()
     for (const port of ports) {
       await port.close()
@@ -364,7 +368,7 @@ const handleChipModelChange = () => {
 
 // 开始烧录
 const startProcess = async () => {
-  if (!('serial' in navigator)) {
+  if (!navigator || !('serial' in navigator)) {
     ElMessage.warning(t.value.browserNotSupported)
     return
   }
@@ -440,7 +444,7 @@ function formatBytes(bytes: number): string {
 // 组件挂载
 onMounted(() => {
   // 检查浏览器是否支持WebSerial API
-  if (!('serial' in navigator)) {
+  if (!navigator || !('serial' in navigator)) {
     ElMessage.warning(t.value.browserNotSupported)
   } else {
     console.log('WebSerial API 支持')
