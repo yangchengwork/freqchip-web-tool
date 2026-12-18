@@ -1,6 +1,6 @@
 import type { EngineEvent, EngineEffect, BurnConfig, OperationEvent, BurnStep } from '../contracts';
 import { EngineBridge } from '../engine/bridge';
-import { WebSerialTransport } from '../transport/serial';
+import { WebSerialTransport, type PortInfo } from '../transport/serial';
 
 export type OperationStatus = 'idle' | 'running' | 'completed' | 'failed' | 'cancelled';
 
@@ -28,6 +28,22 @@ export class OperationCoordinator {
     await this.bridge.waitForReady();
   }
 
+  getTransport(): WebSerialTransport {
+    return this.transport;
+  }
+
+  async requestPort(): Promise<PortInfo> {
+    return this.transport.requestPort();
+  }
+
+  hasPort(): boolean {
+    return this.transport.hasSelectedPort();
+  }
+
+  disconnectPort(): void {
+    this.transport.disconnect();
+  }
+
   setCallbacks(callbacks: OperationCallbacks): void {
     this.callbacks = callbacks;
   }
@@ -41,9 +57,13 @@ export class OperationCoordinator {
       throw new Error('Operation already running');
     }
 
+    if (!this.transport.hasSelectedPort()) {
+      throw new Error('请先选择串口');
+    }
+
     this.status = 'running';
 
-    // Open serial port at initial baud rate (115200 for handshake)
+    // Open the pre-selected serial port at initial baud rate (115200 for handshake)
     await this.transport.open(115200);
 
     // Start reading from serial
