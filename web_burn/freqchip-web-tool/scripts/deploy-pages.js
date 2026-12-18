@@ -7,10 +7,11 @@
  * 使用方法:
  *   npm run deploy:pages
  *   npm run deploy:pages -- --repo=https://github.com/user/repo.git
+ *   npm run deploy:pages -- --allow-packs    # 构建产物带资源包时必须显式声明
  */
 
 import { execSync } from 'child_process';
-import { existsSync, mkdirSync, cpSync, rmSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, cpSync, rmSync, writeFileSync, readdirSync } from 'fs';
 import { join } from 'path';
 import { createInterface } from 'readline';
 
@@ -21,6 +22,8 @@ const DEPLOY_DIR = join(ROOT, '.deploy');
 // 解析命令行参数
 const args = process.argv.slice(2);
 let repoUrl = null;
+// 构建产物若带资源包（ramcode 数据），必须显式 --allow-packs 才允许发布
+const allowPacks = args.includes('--allow-packs');
 
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--repo' && args[i + 1]) {
@@ -79,6 +82,26 @@ async function main() {
     run('gh --version');
   } catch {
     error('需要安装 GitHub CLI (gh)。请访问 https://cli.github.com/');
+  }
+
+  // 资源包守卫：带包的构建会把 ramcode 数据公开到 GitHub Pages
+  const packsDir = join(DIST_DIR, 'resource-packs');
+  const shippedPacks = existsSync(packsDir)
+    ? readdirSync(packsDir).filter(file => file.endsWith('.json'))
+    : [];
+  if (shippedPacks.length > 0) {
+    if (!allowPacks) {
+      error(
+        '构建产物包含资源包（dist/resource-packs/），发布会把 ramcode 数据公开。\n' +
+          '  确认允许公开再分发: npm run deploy:pages -- --allow-packs\n' +
+          '  否则请重新构建不带资源包的版本: npm run build:pages',
+      );
+    }
+    console.log('⚠️  本次部署包含资源包，ramcode 数据将公开在 GitHub Pages 上:');
+    for (const file of shippedPacks) {
+      console.log(`     dist/resource-packs/${file}`);
+    }
+    console.log();
   }
 
   // 获取仓库信息

@@ -3,12 +3,18 @@
 /**
  * 审计 dist 目录
  * 检查是否有敏感文件、源码映射、测试文件等不应该发布的内容
+ *
+ * 使用方法:
+ *   npm run audit:dist          默认（公开）构建：不得包含资源包
+ *   npm run audit:dist:packs    带资源包的构建：资源包必须存在且校验通过
  */
 
-import { readdirSync, statSync, existsSync } from 'fs';
+import { readdirSync, statSync, existsSync, readFileSync } from 'fs';
 import { join, extname } from 'path';
+import { validateResourcePack } from './lib/resource-pack.js';
 
 const DIST_DIR = 'dist';
+const ALLOW_PACKS = process.argv.includes('--allow-packs');
 
 // 不应该出现在 dist 中的文件模式
 const FORBIDDEN_PATTERNS = [
@@ -112,6 +118,72 @@ function checkDirectory(dir, relativePath = '') {
 
 logInfo('检查禁止的文件和扩展名:');
 checkDirectory(DIST_DIR);
+
+console.log();
+
+// 资源包检查：默认（公开）构建不得包含 ramcode 数据；带包构建必须完整有效
+function looksLikeResourcePack(data) {
+  return (
+    typeof data === 'object' &&
+    data !== null &&
+    typeof data.chip_id === 'string' &&
+    typeof data.ramcode === 'object' &&
+    data.ramcode !== null
+  );
+}
+
+const packFiles = [];
+function findResourcePacks(dir, relativePath = '') {
+  const entries = readdirSync(dir);
+
+  for (const entry of entries) {
+    const fullPath = join(dir, entry);
+    const relPath = relativePath ? `${relativePath}/${entry}` : entry;
+
+    if (statSync(fullPath).isDirectory()) {
+      findResourcePacks(fullPath, relPath);
+    } else if (extname(entry).toLowerCase() === '.json') {
+      let data;
+      try {
+        data = JSON.parse(readFileSync(fullPath, 'utf-8'));
+      } catch {
+        continue;
+      }
+      if (looksLikeResourcePack(data)) {
+        packFiles.push({ relPath, data });
+      }
+    }
+  }
+}
+
+logInfo(ALLOW_PACKS ? '检查资源包（带包构建）:' : '检查资源包（公开构建）:');
+findResourcePacks(DIST_DIR);
+
+if (!ALLOW_PACKS) {
+  if (packFiles.length > 0) {
+    logError(
+      `默认（公开）构建不应包含资源包，发现 ${packFiles.length} 个：${packFiles.map(f => f.relPath).join(', ')}\n` +
+        '  带包发布请使用 npm run build:pages:packs，并用 npm run audit:dist:packs 审计。',
+    );
+  } else {
+    logSuccess('未包含资源包');
+  }
+} else if (packFiles.length === 0) {
+  logError('带包构建未发现资源包，请先运行 npm run packs:build');
+} else {
+  for (const file of packFiles) {
+    if (!file.relPath.startsWith('resource-packs/')) {
+      logError(`资源包不在 dist/resource-packs/ 下: ${file.relPath}`);
+      continue;
+    }
+    const problems = validateResourcePack(file.data);
+    if (problems.length > 0) {
+      logError(`资源包 ${file.relPath} 校验失败: ${problems.join('; ')}`);
+    } else {
+      logSuccess(`资源包 ${file.relPath} 有效（${file.data.chip_id} v${file.data.version ?? '0.0.0'}）`);
+    }
+  }
+}
 
 console.log();
 

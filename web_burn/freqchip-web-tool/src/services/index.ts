@@ -1,5 +1,8 @@
-export { resourcePackageService, ResourcePackageService } from './resourcePackage';
-export type { ResourcePackageImportResult, ResourcePackageInfo } from './resourcePackage';
+export { resourcePackageService, ResourcePackageService, resolveRamcodeBundle, builtinPackUrl } from './resourcePackage';
+export type { ResourcePackageImportResult, ResourcePackageInfo, ResolvedRamcode, RamcodeSource } from './resourcePackage';
+export { ResourcePackError, parseResourcePack } from './resourcePack';
+export type { ResourcePackErrorCode, ParsedResourcePack } from './resourcePack';
+export { crc32 } from './crc32';
 export { settingsService, SettingsService } from './settings';
 export { recoveryService, RecoveryService } from './recovery';
 export type { RecoveryResult } from './recovery';

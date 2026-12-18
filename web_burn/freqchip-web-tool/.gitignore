@@ -5,3 +5,6 @@ rust/target/
 *.local
 .DS_Store
 *.log
+
+# 由 npm run packs:build 从厂商工具链生成的资源包，不进仓库（是否发布由构建模式决定）
+.resource-packs/

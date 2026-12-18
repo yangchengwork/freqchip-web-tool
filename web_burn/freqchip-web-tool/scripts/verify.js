@@ -10,6 +10,8 @@ import { existsSync } from 'fs';
 import { join } from 'path';
 
 const ROOT = process.cwd();
+// 透传 --allow-packs：校验带资源包的构建（npm run verify -- --allow-packs）
+const ALLOW_PACKS = process.argv.includes('--allow-packs');
 
 const steps = [
   {
@@ -33,13 +35,13 @@ const steps = [
     critical: true,
   },
   {
-    name: '生产构建',
-    cmd: 'npm run build',
+    name: ALLOW_PACKS ? '生产构建（带资源包）' : '生产构建',
+    cmd: ALLOW_PACKS ? 'npm run build:pages:packs' : 'npm run build',
     critical: true,
   },
   {
     name: 'dist 目录审计',
-    cmd: 'npm run audit:dist',
+    cmd: ALLOW_PACKS ? 'npm run audit:dist:packs' : 'npm run audit:dist',
     critical: true,
   },
 ];

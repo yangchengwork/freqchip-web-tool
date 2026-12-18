@@ -12,5 +12,6 @@ declare module '*/wasm/pkg/freqchip_engine' {
   export class WasmEngine {
     constructor();
     version(): string;
+    handle_event(event: unknown): unknown[];
   }
 }

@@ -1,0 +1,38 @@
+{
+  "_comment": [
+    "资源包来源配置：只含路径、元数据和源文件的 SHA-256，不含任何 ramcode 数据。",
+    "file 路径相对于烧录器工具链根目录（fwRootMarker 所在目录），由 scripts/build-resource-packs.js 读取。",
+    "生成的资源包写入 .resource-packs/（git 忽略）；是否随站点发布由构建模式决定。"
+  ],
+  "fwRootEnv": "FREQCHIP_FW_ROOT",
+  "fwRootMarker": "firmware/fr30xxc_burnandtest/examples/application/pctools/python",
+  "outDir": ".resource-packs",
+  "chips": {
+    "FR8000": {
+      "chip_name": "FR8000",
+      "version": "1.0.0",
+      "handshake": "FR8000OK",
+      "bps_index": 11,
+      "max_packet_size": 512,
+      "flash_start_address": "0x10000000",
+      "flash_support_chip_erase": false,
+      "flash_unprotect": {
+        "file": "burner/recipes/flash_unprotect_8000.bin",
+        "download_address": "0x11004000",
+        "execution_address": "0x11004001",
+        "sha256": "7103401277299cdcf97eb87fd1399e07f47e679d20fda4782b74aab05be9c95c"
+      },
+      "flash_protect": {
+        "file": "burner/recipes/flash_protect_8000.bin",
+        "download_address": "0x11004000",
+        "execution_address": "0x11004001",
+        "sha256": "9eab87c4c728c7dc3ba6f8358009313ab49147b01abe575c4c6545099018bd5e"
+      },
+      "_notes": [
+        "参数取自已验证的 FR8000 烧录器配方 burner/recipes/burn_fr8000_full.json 与 fr8000_handshake.json。",
+        "两个源文件的 SHA-256 与 tools/golang/freq_flash_tools 及 tools/projects/freqchip_web_aiagent 的 RAMCODE_SHA256.fr800x 一致。",
+        "max_packet_size 取各来源（0x200 / 0x400 / 0x800）中已验证的最小值。"
+      ]
+    }
+  }
+}

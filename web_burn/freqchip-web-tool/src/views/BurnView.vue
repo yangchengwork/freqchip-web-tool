@@ -42,6 +42,18 @@
           </select>
         </div>
 
+        <div v-if="selectedChipId" class="form-group">
+          <label>资源包</label>
+          <div v-if="packReady" class="pack-info">
+            {{ pack?.source === 'builtin' ? '站点内置' : '本浏览器已导入' }} v{{ pack?.version }}
+          </div>
+          <div v-else-if="packMissing" class="pack-missing">
+            缺少 {{ selectedChipId }} 资源包，无法烧录。
+            <router-link to="/?tab=resources">去「工作台 → 资源包」导入</router-link>
+          </div>
+          <div v-else class="file-info">正在检查资源包…</div>
+        </div>
+
         <div class="form-group">
           <label>固件文件</label>
           <input type="file" accept=".bin,.hex" @change="handleFirmwareSelect" />
@@ -85,6 +97,8 @@
           <span v-if="!portConnected">请先选择串口</span>
           <span v-else-if="!selectedChipId">请选择芯片型号</span>
           <span v-else-if="!firmwareData">请选择固件文件</span>
+          <span v-else-if="packMissing">缺少 {{ selectedChipId }} 资源包</span>
+          <span v-else-if="!packReady">正在检查资源包…</span>
         </div>
       </div>
 
@@ -120,7 +134,7 @@
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useSessionStore } from '../stores/session'
 import { OperationCoordinator } from '../engine/coordinator'
-import { resourcePackageRepo } from '../db/repositories/resourcePackage'
+import { resolveRamcodeBundle, type ResolvedRamcode } from '../services'
 import type { BurnConfig, BurnStep } from '../contracts'
 import type { PortInfo } from '../transport/serial'
 
@@ -135,6 +149,11 @@ const chipErase = ref(false)
 const autoRestart = ref(false)
 const logListEl = ref<HTMLElement | null>(null)
 let coordinator: OperationCoordinator | null = null
+// 所选芯片的资源包：null 表示尚未查完，ramcode 为 null 表示缺失
+const pack = ref<ResolvedRamcode | null>(null)
+const packReady = computed(() => pack.value?.ramcode != null)
+const packMissing = computed(() => pack.value !== null && pack.value.ramcode === null)
+let packLookup = 0
 
 const currentStep = computed(() => store.currentStep)
 const progress = computed(() => store.progress)
@@ -143,7 +162,16 @@ const logs = computed(() => store.logs)
 const isRunning = computed(() => store.connectionStatus === 'busy')
 
 const canStart = computed(() => {
-  return portConnected.value && selectedChipId.value && firmwareData.value && !isRunning.value
+  return portConnected.value && selectedChipId.value && firmwareData.value && packReady.value && !isRunning.value
+})
+
+// 丢弃过期的查询结果，避免快速切换芯片时旧结果覆盖新结果
+watch(selectedChipId, async (chipId) => {
+  const lookup = ++packLookup
+  pack.value = null
+  if (!chipId) return
+  const resolved = await resolveRamcodeBundle(chipId)
+  if (lookup === packLookup) pack.value = resolved
 })
 
 // Auto-scroll log
@@ -188,6 +216,9 @@ function formatTime(iso: string): string {
 async function connectDevice() {
   if (!coordinator) {
     coordinator = new OperationCoordinator()
+    store.addLog('info', '正在初始化引擎...')
+    await coordinator.init()
+    store.addLog('info', '引擎就绪')
   }
   try {
     const info = await coordinator.requestPort()
@@ -219,28 +250,35 @@ async function handleFirmwareSelect(event: Event) {
 async function startBurn() {
   if (!canStart.value || !firmwareData.value || !coordinator) return
 
-  store.setConnectionStatus('busy')
-  store.logs = []
-  store.addLog('info', '开始烧录流程')
-
-  // Try to load resource package, fall back to defaults
-  let ramcode = getDefaultRamcode(selectedChipId.value)
-  const packages = await resourcePackageRepo.findByChipId(selectedChipId.value)
-  if (packages.length > 0) {
-    store.addLog('info', `已加载 ${selectedChipId.value} 资源包`)
-    // TODO: Parse resource package binary to extract real RamcodeData
-  } else {
-    store.addLog('warn', `未找到 ${selectedChipId.value} 资源包，使用默认参数（仅测试连接）`)
+  // Ensure engine is initialized
+  if (!coordinator.hasPort()) {
+    store.addLog('error', '请先选择串口')
+    return
   }
 
+  // Resolve again right before starting: the pack may have been removed since the status was shown
+  const chipId = selectedChipId.value
+  const resolved = await resolveRamcodeBundle(chipId)
+  pack.value = resolved
+  if (!resolved.ramcode) {
+    store.addLog('error', `缺少 ${chipId} 资源包，无法烧录。请先在「工作台 → 资源包」导入`)
+    return
+  }
+  const packSource = resolved.source === 'builtin' ? '站点内置' : '已导入'
+
+  store.setConnectionStatus('busy')
+  store.logs = []
+  store.addLog('info', `开始烧录流程（${chipId} 资源包 v${resolved.version}，${packSource}）`)
+  store.addLog('info', '等待设备握手响应...')
+
   const config: BurnConfig = {
-    chip_id: selectedChipId.value,
-    baud_rate_index: ramcode.bps_index,
-    firmware_start_address: ramcode.flash_start_address,
+    chip_id: chipId,
+    baud_rate_index: resolved.ramcode.bps_index,
+    firmware_start_address: resolved.ramcode.flash_start_address,
     chip_erase: chipErase.value,
     erase_length: firmwareData.value.length,
     auto_restart: autoRestart.value,
-    ramcode,
+    ramcode: resolved.ramcode,
   }
 
   coordinator.setCallbacks({
@@ -267,22 +305,6 @@ async function startBurn() {
 
 function cancelBurn() {
   coordinator?.cancel()
-}
-
-function getDefaultRamcode(chipId: string): BurnConfig['ramcode'] {
-  return {
-    handshake: 'freqchip',
-    bps_index: 11,
-    max_packet_size: 256,
-    flash_start_address: 0,
-    flash_support_chip_erase: true,
-    flash_unprotect: { bytes: new Uint8Array(), download_address: 0, execution_address: 0, crc32: 0 },
-    flash_protect: { bytes: new Uint8Array(), download_address: 0, execution_address: 0, crc32: 0 },
-    use_ramcode_crc32: false,
-    crc32_ramcode: null,
-    crc32_ramcode_load_size_address: 0,
-    crc32_result_address: 0,
-  }
 }
 
 onMounted(() => {
@@ -418,6 +440,21 @@ onUnmounted(() => {
 .file-info {
   font-size: 13px;
   color: #666;
+}
+
+.pack-info {
+  font-size: 13px;
+  color: #2e7d32;
+}
+
+.pack-missing {
+  font-size: 13px;
+  color: #e65100;
+}
+
+.pack-missing a {
+  color: #1976d2;
+  margin-left: 6px;
 }
 
 .actions {

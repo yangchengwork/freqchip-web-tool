@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 import type { EngineEvent, EngineEffect } from '../contracts';
+import { toWasmEvent, fromWasmEffects } from './wasmPayload';
 
 let wasmEngine: any = null;
 const timers = new Map<number, number>();
@@ -58,24 +59,11 @@ self.onmessage = async (event: MessageEvent<{ type: string; event?: EngineEvent 
       return;
     }
 
-    // Convert Uint8Array to regular array for WASM
-    const eventForWasm: any = { ...msg.event };
-    if ('bytes' in eventForWasm && eventForWasm.bytes instanceof Uint8Array) {
-      eventForWasm.bytes = Array.from(eventForWasm.bytes);
-    }
-    if ('firmware_data' in eventForWasm && eventForWasm.firmware_data instanceof Uint8Array) {
-      eventForWasm.firmware_data = Array.from(eventForWasm.firmware_data);
-    }
-
-    const rawEffects = wasmEngine.handle_event(eventForWasm) as any[];
+    const rawEffects = wasmEngine.handle_event(toWasmEvent(msg.event))
 
     // Convert bytes back to Uint8Array and handle effects
-    for (const rawEffect of rawEffects) {
-      const effect: any = { ...rawEffect };
-      if ('bytes' in effect && Array.isArray(effect.bytes)) {
-        effect.bytes = new Uint8Array(effect.bytes);
-      }
-      handleEffect(effect as EngineEffect);
+    for (const effect of fromWasmEffects(rawEffects)) {
+      handleEffect(effect)
     }
   }
 };

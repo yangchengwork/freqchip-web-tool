@@ -20,7 +20,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import FirmwareLibrary from '../components/FirmwareLibrary.vue'
 import HistoryView from '../components/HistoryView.vue'
 import ResourcePackages from '../components/ResourcePackages.vue'
@@ -31,7 +32,16 @@ const tabs = [
   { id: 'resources', label: '资源包' },
 ]
 
-const activeTab = ref('firmware')
+// 允许用 ?tab=resources 这类链接直接打开某个标签页（烧录页的"去导入资源包"会用到）
+const route = useRoute()
+const tabIds = tabs.map(tab => tab.id)
+const activeTab = ref(tabIds.includes(route.query.tab as string) ? (route.query.tab as string) : 'firmware')
+
+watch(() => route.query.tab, (tab) => {
+  if (typeof tab === 'string' && tabIds.includes(tab)) {
+    activeTab.value = tab
+  }
+})
 </script>
 
 <style scoped>

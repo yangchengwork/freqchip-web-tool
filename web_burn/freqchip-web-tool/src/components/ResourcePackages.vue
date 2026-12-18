@@ -4,7 +4,7 @@
       <h3>资源包管理</h3>
       <div class="actions">
         <label class="upload-btn">
-          <input type="file" accept=".bin,.dat" @change="handleFileImport" hidden />
+          <input type="file" accept=".json" @change="handleFileImport" hidden />
           导入资源包
         </label>
         <button v-if="packages.length > 0" class="clear-btn" @click="handleClearAll">清空全部</button>
@@ -12,13 +12,13 @@
     </div>
 
     <div class="warning">
-      资源包包含芯片烧录所需的 RamCode 等关键数据。导入的资源仅存储在本地浏览器中，不会上传到服务器。
+      资源包包含芯片烧录所需的 RamCode 等关键数据（.json 文件）。导入的资源仅存储在本地浏览器中，不会上传到服务器。
       清除浏览器数据后需要重新导入。
     </div>
 
     <div v-if="loading" class="loading">加载中...</div>
     <div v-else-if="packages.length === 0" class="empty">
-      暂无资源包，点击上方按钮导入
+      暂无资源包。烧录前需要先导入所选芯片的资源包（.json 文件），点击上方按钮导入。
     </div>
     <table v-else class="package-table">
       <thead>
