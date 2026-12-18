@@ -7,6 +7,7 @@
         <router-link to="/burn">串口烧录</router-link>
         <router-link to="/ble-ota">BLE OTA</router-link>
         <router-link to="/settings">设置</router-link>
+        <router-link to="/platform">平台支持</router-link>
       </nav>
       <StatusBadge />
     </header>

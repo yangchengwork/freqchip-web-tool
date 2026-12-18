@@ -13,7 +13,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "vue-tsc --noEmit",
-    "audit:dist": "node scripts/audit-dist.js"
+    "audit:dist": "node scripts/audit-dist.js",
+    "verify": "node scripts/verify.js",
+    "deploy:pages": "node scripts/deploy-pages.js"
   },
   "dependencies": {
     "dexie": "^4.0.11",
