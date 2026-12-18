@@ -59,6 +59,8 @@ export class FreqchipDB extends Dexie {
 
   constructor() {
     super('freqchip-web-tool');
+
+    // Version 1: Initial schema
     this.version(1).stores({
       firmwares: '++id, sha256, name',
       devices: '++id, chipId, name',
@@ -67,6 +69,24 @@ export class FreqchipDB extends Dexie {
       settings: 'key',
       resourcePackages: '++id, chipId, sha256',
     });
+
+    // Version 2: Add upgradeAvailable field to operations (example migration)
+    this.version(2)
+      .stores({
+        firmwares: '++id, sha256, name',
+        devices: '++id, chipId, name',
+        operations: '++id, deviceId, firmwareId, status, startedAt',
+        operationLogs: '++id, operationId, timestamp',
+        settings: 'key',
+        resourcePackages: '++id, chipId, sha256',
+      })
+      .upgrade(async (tx) => {
+        // Migration logic: add default values for new fields
+        await tx.table('operations').toCollection().modify((op) => {
+          // Example: if adding a new field with default value
+          // op.newField = op.newField || 'default';
+        });
+      });
   }
 }
 
@@ -74,5 +94,15 @@ export const db = new FreqchipDB();
 
 export async function initDB(): Promise<void> {
   await db.open();
-  console.log('[DB] Database initialized');
+  console.log(`[DB] Database initialized, version: ${db.verno}`);
+}
+
+export async function getDBVersion(): Promise<number> {
+  return db.verno;
+}
+
+export async function needsMigration(): Promise<boolean> {
+  // Check if database needs migration
+  // Dexie handles this automatically, but we can add custom checks here
+  return false;
 }

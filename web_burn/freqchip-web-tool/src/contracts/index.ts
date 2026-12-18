@@ -1,6 +1,6 @@
 export type {
   EngineEvent,
-  BurnStartConfig,
+  BurnConfig,
   RamcodeBundle,
   RamcodeEntry,
   SessionId,
@@ -16,3 +16,11 @@ export type {
 } from './effects';
 
 export type { TransportPort } from './transport';
+
+export type {
+  BleOtaConfig,
+  BleOtaStep,
+  BleOperationEvent,
+  BleEffect,
+  BleEngineEvent,
+} from './ble';

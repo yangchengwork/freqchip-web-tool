@@ -4,6 +4,8 @@ export class WebSerialTransport implements TransportPort {
   private port: SerialPort | null = null;
   private writer: WritableStreamDefaultWriter<Uint8Array> | null = null;
   private reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
+  private readCallback: ((bytes: Uint8Array) => void) | null = null;
+  private readLoopRunning = false;
 
   async open(baudRate: number): Promise<void> {
     const port = await navigator.serial.requestPort();
@@ -14,6 +16,7 @@ export class WebSerialTransport implements TransportPort {
   }
 
   async reconfigure(baudRate: number): Promise<void> {
+    // Web Serial doesn't support reconfigure, must close and reopen
     await this.close();
     const port = await navigator.serial.requestPort();
     await port.open({ baudRate });
@@ -28,6 +31,7 @@ export class WebSerialTransport implements TransportPort {
   }
 
   async close(): Promise<void> {
+    this.readLoopRunning = false;
     try { this.reader?.releaseLock(); } catch {}
     try { this.writer?.releaseLock(); } catch {}
     try { await this.port?.close(); } catch {}
@@ -40,7 +44,26 @@ export class WebSerialTransport implements TransportPort {
     return this.port !== null;
   }
 
-  getReader(): ReadableStreamDefaultReader<Uint8Array> | null {
-    return this.reader;
+  startReading(callback: (bytes: Uint8Array) => void): void {
+    this.readCallback = callback;
+    this.readLoopRunning = true;
+    this.readLoop();
+  }
+
+  private async readLoop(): Promise<void> {
+    while (this.readLoopRunning && this.reader) {
+      try {
+        const { value, done } = await this.reader.read();
+        if (done) break;
+        if (value && this.readCallback) {
+          this.readCallback(value);
+        }
+      } catch (err) {
+        if (this.readLoopRunning) {
+          console.error('[SerialTransport] Read error:', err);
+        }
+        break;
+      }
+    }
   }
 }

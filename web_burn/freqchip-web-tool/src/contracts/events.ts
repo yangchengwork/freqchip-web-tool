@@ -3,40 +3,40 @@ export type SessionId = string;
 
 export interface RamcodeEntry {
   bytes: Uint8Array;
-  downloadAddress: number;
-  executionAddress: number;
+  download_address: number;
+  execution_address: number;
   crc32: number;
 }
 
 export interface RamcodeBundle {
   handshake: string;
-  bpsIndex: number;
-  maxPacketSize: number;
-  flashStartAddress: number;
-  flashSupportChipErase: boolean;
-  flashUnprotect: RamcodeEntry;
-  flashProtect: RamcodeEntry;
-  useRamcodeCrc32: boolean;
-  crc32Ramcode: RamcodeEntry | null;
-  crc32RamcodeLoadSizeAddress: number;
-  crc32ResultAddress: number;
+  bps_index: number;
+  max_packet_size: number;
+  flash_start_address: number;
+  flash_support_chip_erase: boolean;
+  flash_unprotect: RamcodeEntry;
+  flash_protect: RamcodeEntry;
+  use_ramcode_crc32: boolean;
+  crc32_ramcode: RamcodeEntry | null;
+  crc32_ramcode_load_size_address: number;
+  crc32_result_address: number;
 }
 
-export interface BurnStartConfig {
-  chipId: string;
-  baudRate: number;
-  firmwareStartAddress: number;
-  chipErase: boolean;
-  eraseLength: number;
-  autoRestart: boolean;
+export interface BurnConfig {
+  chip_id: string;
+  baud_rate_index: number;
+  firmware_start_address: number;
+  chip_erase: boolean;
+  erase_length: number;
+  auto_restart: boolean;
   ramcode: RamcodeBundle;
 }
 
 export type EngineEvent =
-  | { type: 'Start'; sessionId: SessionId; config: BurnStartConfig }
-  | { type: 'RxBytes'; sessionId: SessionId; requestId: RequestId; bytes: Uint8Array }
-  | { type: 'WriteCompleted'; sessionId: SessionId; requestId: RequestId }
-  | { type: 'Reconfigured'; sessionId: SessionId; requestId: RequestId }
-  | { type: 'DeadlineFired'; sessionId: SessionId; timerId: number }
-  | { type: 'Disconnected'; sessionId: SessionId }
-  | { type: 'CancelRequested'; sessionId: SessionId };
+  | { type: 'Start'; config: BurnConfig; firmware_data: Uint8Array }
+  | { type: 'RxBytes'; bytes: Uint8Array }
+  | { type: 'WriteCompleted' }
+  | { type: 'Reconfigured' }
+  | { type: 'DeadlineFired'; timer_id: number }
+  | { type: 'Disconnected' }
+  | { type: 'CancelRequested' };

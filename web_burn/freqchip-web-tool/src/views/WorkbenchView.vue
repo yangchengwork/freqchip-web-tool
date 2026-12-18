@@ -15,7 +15,6 @@
       <FirmwareLibrary v-if="activeTab === 'firmware'" />
       <HistoryView v-else-if="activeTab === 'history'" />
       <ResourcePackages v-else-if="activeTab === 'resources'" />
-      <SettingsView v-else-if="activeTab === 'settings'" />
     </div>
   </div>
 </template>
@@ -25,13 +24,11 @@ import { ref } from 'vue'
 import FirmwareLibrary from '../components/FirmwareLibrary.vue'
 import HistoryView from '../components/HistoryView.vue'
 import ResourcePackages from '../components/ResourcePackages.vue'
-import SettingsView from '../components/SettingsView.vue'
 
 const tabs = [
   { id: 'firmware', label: '固件库' },
   { id: 'history', label: '历史记录' },
   { id: 'resources', label: '资源包' },
-  { id: 'settings', label: '设置' },
 ]
 
 const activeTab = ref('firmware')

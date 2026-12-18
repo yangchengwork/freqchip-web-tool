@@ -5,3 +5,7 @@ export { recoveryService, RecoveryService } from './recovery';
 export type { RecoveryResult } from './recovery';
 export { computeSHA256 } from './crypto';
 export type { AppSettings } from '../db/repositories';
+export { backupService, BackupService } from './backup';
+export type { BackupManifest, BackupOptions } from './backup';
+export { restoreService, RestoreService } from './restore';
+export type { RestoreResult, RestoreOptions } from './restore';
