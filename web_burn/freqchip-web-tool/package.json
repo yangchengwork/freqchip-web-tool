@@ -9,7 +9,7 @@
     "build:pages": "vue-tsc --noEmit && vite build --base /freqchip-web-tool/",
     "preview": "vite preview",
     "preview:pages": "vite preview --base /freqchip-web-tool/",
-    "rust:build": "cd rust && wasm-pack build crates/freqchip-engine --target web --out-dir ../../src/wasm/pkg",
+    "rust:build": "cd rust && wasm-pack build crates/freqchip-engine --target web --out-dir ../src/wasm/pkg",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "vue-tsc --noEmit",
